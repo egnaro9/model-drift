@@ -6,7 +6,7 @@ about: infrastructure
 subject: estate/dedup-ledger
 fingerprint: defect-class:estate/dedup-ledger:29-narration-rows
 destination: https://erikhill.dev/notes/2026-12-02-the-ledger-counted-its-own-notes/
-status: draft
+status: published
 ---
 
 I have an automated pipeline that does a thing many times, and writes one JSON line per thing

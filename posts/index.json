@@ -1,5 +1,15 @@
 [
  {
+  "slug": "2026-12-02-the-ledger-counted-its-own-notes",
+  "file": "2026-12-02-the-ledger-counted-its-own-notes.md",
+  "title": "The ledger counted its own notes as work",
+  "date": "2026-12-02",
+  "kind": "defect-class",
+  "about": "infrastructure",
+  "subject": "estate/dedup-ledger",
+  "summary": "I have an automated pipeline that does a thing many times, and writes one JSON line per thing it did to an append-only file. That file has two jobs. It is the audit record, and it is the deduplication index: before acting on an item, the\u2026"
+ },
+ {
   "slug": "2026-11-25-nine-missing-tests-reported-as-one-skip",
   "file": "2026-11-25-nine-missing-tests-reported-as-one-skip.md",
   "title": "Nine missing tests reported as \"1 skipped",
