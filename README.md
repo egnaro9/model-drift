@@ -4,11 +4,11 @@
 
 [![ci](https://github.com/egnaro9/model-drift/actions/workflows/ci.yml/badge.svg)](https://github.com/egnaro9/model-drift/actions/workflows/ci.yml)
 [![python](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue)](https://www.python.org/)
-[![tests](https://img.shields.io/badge/tests-430-brightgreen)](tests)
+[![tests](https://img.shields.io/badge/tests-432-brightgreen)](tests)
 
 ### ▶ [Live tracker](https://egnaro9.github.io/model-drift/)
 
-The board's standings are registered as replayable evidence: [`vac/`](vac) holds a closed, stamped snapshot recomputable offline from the stored rows, listed in the [vac-protocol registry](https://egnaro9.github.io/vac-protocol/) ([registry.json](https://github.com/egnaro9/vac-protocol/blob/main/registry.json)). And [REPLAY_REQUEST.md](https://github.com/egnaro9/vac-protocol/blob/main/REPLAY_REQUEST.md) walks you through a replay in about ten minutes.
+The board's standings are also issued as a VAC bundle in [`vac/`](vac): a closed, stamped snapshot recomputable offline from the stored rows. Byte re-derivation of that bundle still passes. The weekly semantic replay (the pinned commit's pytest suite) has been red since 2026-10-19, so the [vac-protocol](https://erikhill.dev/vac-protocol/) entry `model-drift/vac` is being marked invalidated rather than left listed as accepted. [REPLAY_REQUEST.md](https://github.com/egnaro9/vac-protocol/blob/main/REPLAY_REQUEST.md) walks through a replay in about ten minutes.
 
 Model providers ship silent updates. A [peer-reviewed study](https://arxiv.org/abs/2311.11123) found that on a silent model change, **58.8% of prompt+model combinations lost accuracy**, no error, no version bump, no way to know except to keep measuring. This measures, across five metrics, toggled on the dashboard:
 
@@ -147,7 +147,7 @@ The tracker runs daily on a free cron and a small spend. The dashboard shows **"
 Built on the pieces it needed already: every run is written to [eval-history](https://github.com/egnaro9/eval-history)'s database, and its daily archive publishes the run-to-run comparison; the scoring mirrors [rag-eval-lab](https://github.com/egnaro9/rag-eval-lab). stdlib `urllib` only. No SDKs, no dependencies.
 
 ```bash
-pip install -e ".[dev]" && pytest -q     # 430 tests
+pip install -e ".[dev]" && pytest -q     # 432 tests
 ```
 
 ## Field notes

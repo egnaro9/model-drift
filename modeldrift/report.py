@@ -333,7 +333,23 @@ def results_md(statuses: List[ModelStatus]) -> str:
 
 
 def regressions(statuses: List[ModelStatus]) -> List[ModelStatus]:
-    return [s for s in statuses if s.verdict == "regressed"]
+    """Run-over-run drops that clear the model's own noise floor.
+
+    A verdict of "regressed" only means the latest score is lower than the
+    previous one. That includes a one-item flip, and it includes a drop that
+    sits inside the same model's recent repeat-run spread. findings.py already
+    refused to draft those as writeups. This gate uses the same test so GitHub
+    issues and auto-logged field notes follow it too.
+    """
+    out: List[ModelStatus] = []
+    for s in statuses:
+        if s.verdict != "regressed" or s.delta is None:
+            continue
+        floor = reportable_threshold(s.graded, s.noise_pts)
+        if not clears_floor(abs(s.delta) * 100, floor):
+            continue
+        out.append(s)
+    return out
 
 
 def alert_issue(regs: List[ModelStatus]) -> tuple[str, str]:

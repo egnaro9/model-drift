@@ -151,3 +151,20 @@ def test_a_genuinely_new_regression_is_still_logged(tmp_path):
     newer = [dataclasses.replace(s, when="2026-07-27T08:17:00Z") for s in regs]
     assert append_stub_note(str(f), newer, "2026-07-27") is True
     assert len(json.loads(f.read_text())) == 2
+
+
+def test_regression_inside_noise_floor_is_not_an_alert():
+    # Grok 4.5 on 2026-12-02: -8.6 pts, equal to that day's own repeat-run spread.
+    quiet = ModelStatus(
+        "xai:grok-4.5", "Grok 4.5", 0.914, -0.086, "regressed",
+        "2026-12-02", graded=35, noise_pts=8.6,
+    )
+    assert regressions([quiet]) == []
+
+
+def test_regression_that_exceeds_noise_floor_still_alerts():
+    real = ModelStatus(
+        "xai:grok-4.5", "Grok 4.5", 0.75, -0.15, "regressed",
+        "2026-12-02", graded=35, noise_pts=8.6,
+    )
+    assert [s.label for s in regressions([real])] == ["Grok 4.5"]

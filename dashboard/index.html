@@ -161,10 +161,16 @@
     <h1>Is my model drifting?</h1>
     <p class="sub">Model providers ship silent updates. A prompt that worked can quietly get worse
       with no version bump and no error. This tracks it: a <strong>frozen, deterministically-graded
-      suite</strong> runs against live models on a schedule, every score is kept, and a drop from one
-      run to the next is flagged. No LLM-as-judge: the grader is exact-match, so a score change is never
-      the scorer drifting, but accuracy is scored over graded calls only, so a delta beneath the run's
-      detection floor is the denominator moving rather than the <em>model</em>.</p>
+      suite</strong> runs against live models on a schedule, every score is kept, and a drop is flagged
+      only when it exceeds that model's own repeat-run spread (and the arithmetic floor of one graded
+      task). No LLM-as-judge: the grader is exact-match, so a score change is never the scorer drifting,
+      but accuracy is scored over graded calls only, so a delta beneath the run's detection floor is
+      the denominator moving rather than the <em>model</em>.</p>
+    <p class="sub" style="margin-top:8px">Coverage, checked against the committed rows on 2026-12-03:
+      the board as a whole has a point on 135 of 137 calendar days since 2026-07-19 (missed 2026-07-29
+      and 2026-12-01). That is not the history of every model. Grok 4 Fast starts 2026-08-11 (103 of 114
+      days). Grok 4.5 and Grok 4.3 start 2026-08-12 (103 of 113 days). OpenAI starts 2026-08-20, Anthropic
+      2026-08-21, and the three Groq-hosted models 2026-09-23. The two Meta models stopped 2026-08-16.</p>
     <p class="updated" id="updated">Loading…</p>
   </header>
 
@@ -218,7 +224,7 @@
 
   <div class="card" id="fieldnotes">
     <h2>Field notes</h2>
-    <p class="note">The moments behind the chart: what happened, when, and how to see it in the data. Newest first.</p>
+    <p class="note">The moments behind the chart: what happened, when, and how to see it in the data. Newest first. Notes tagged "auto-logged" are machine stubs; they are not confirmed regressions. A drop is confirmed only when it exceeds that model's own repeat-run spread.</p>
     <div id="notes"></div>
   </div>
 
