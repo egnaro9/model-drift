@@ -1,18 +1,36 @@
 [
   {
-    "date": "2026-12-02",
+    "date": "2026-12-03",
     "run_key": [
       "xai:grok-4.5@2026-12-02"
     ],
-    "title": "Regression: Grok 4.5 -8.6 pts",
+    "title": "Noise floor: Grok 4.5 -8.6 pts was within that day's repeat-run spread",
     "metric": "accuracy",
     "models": [
       "xai:grok-4.5"
     ],
-    "summary": "1 model(s) regressed against the previous run; worst was Grok 4.5 at -8.6 pts. Auto-logged — confirm it's real before writing it up.",
+    "summary": "The top auto-logged note on 2026-12-02 flagged Grok 4.5 at -8.6 pts. That is a 3-task move on a 35-task suite, and the three repeats that day spread 8.6 pts, so the flag was the instrument's noise. Auto-logged stubs that do not exceed a model's own repeat-run spread are being closed, and the alerter will only open a new issue when a drop exceeds that floor.",
     "body": [
       {
-        "p": "Auto-logged when the scheduled probe flagged a run-over-run regression. Before this becomes a post, check the run log and the Reliability metric — a rate limit or provider outage can look exactly like a regression. If it holds up, the written explanation goes here."
+        "p": "This board's arithmetic floor on a full 35-task run is 2.86 pts (one task). A model's own recent repeat-run spread is often larger. Findings already used the higher of those two floors before drafting a writeup; GitHub issues and auto-logged notes did not, which is why the issue list filled with noise. The 2026-12-02 Grok 4.5 flag is the example: -8.6 pts, equal to that day's spread, so it is not a confirmed regression."
+      }
+    ],
+    "stub": false
+  },
+  {
+    "date": "2026-12-02",
+    "run_key": [
+      "xai:grok-4.5@2026-12-02"
+    ],
+    "title": "Within noise: Grok 4.5 -8.6 pts (not a confirmed regression)",
+    "metric": "accuracy",
+    "models": [
+      "xai:grok-4.5"
+    ],
+    "summary": "1 model moved -8.6 pts (Grok 4.5, 100% on 2026-11-30 to 91.4% on 2026-12-02). That is 3 tasks, and that day's three repeats themselves spread 8.6 pts, so this is the instrument's noise, not a confirmed regression. Auto-logged originally; reframed on 2026-12-03 after checking the repeat-run spread.",
+    "body": [
+      {
+        "p": "Auto-logged when the scheduled probe flagged a run-over-run drop. A later check found the drop equal to that model's own repeat-run spread that day, so it was not confirmed as a regression. The alerter is being changed so a new issue opens only when a drop exceeds that floor."
       }
     ],
     "stub": true
