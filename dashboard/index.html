@@ -605,11 +605,10 @@ async function renderNotes() {
   if (!box) return;
   const notes = await fetchNotes();
   if (!Array.isArray(notes) || !notes.length) { if (card) card.hidden = true; return; }
-  // Hand-written notes lead. The probe auto-logs a stub for every flagged run, so 33 of 35 entries
-  // are machine-written and array order put the two investigated ones at positions 31 and 35: a
-  // reader met thirty consecutive alerts before reaching anything a person wrote. Sort is stable,
-  // so each group keeps its existing newest-first order.
-  const ordered = [...notes].sort((a, b) => (a.stub === b.stub) ? 0 : (a.stub ? 1 : -1));
+  // Hand-written notes lead. Only stub === true is a machine stub; a human
+  // note may set stub:false or omit the field, and those are the same group.
+  // Sort is stable, so each group keeps its newest-first file order.
+  const ordered = [...notes].sort((a, b) => (a.stub === true) - (b.stub === true));
   box.replaceChildren(...ordered.map(noteEl));
 }
 renderNotes();
