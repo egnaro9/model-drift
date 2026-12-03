@@ -135,6 +135,9 @@ def derive(inputs: dict[str, bytes]) -> tuple[dict[str, bytes], dict]:
             for i, p in enumerate(pts)
             if p.get("acc") != 1.0 or (p.get("fails") or [])]
     if bad:
+        # fails has to be one of the point's own fails_runs samples. A tamper
+        # that edits only fails is refused here, before any derived artifact
+        # is written, so it never shows up as a byte diff.
         raise RuntimeError("refusing to bundle incoherent stored rows:\n"
                            + "\n".join(bad))
 
