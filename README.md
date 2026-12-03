@@ -8,7 +8,7 @@
 
 ### ▶ [Live tracker](https://egnaro9.github.io/model-drift/)
 
-The board's standings are registered as replayable evidence: [`vac/`](vac) holds a closed, stamped snapshot recomputable offline from the stored rows, listed in the [vac-protocol registry](https://egnaro9.github.io/vac-protocol/) ([registry.json](https://github.com/egnaro9/vac-protocol/blob/main/registry.json)). And [REPLAY_REQUEST.md](https://github.com/egnaro9/vac-protocol/blob/main/REPLAY_REQUEST.md) walks you through a replay in about ten minutes.
+The board's standings are also issued as a VAC bundle in [`vac/`](vac): a closed, stamped snapshot recomputable offline from the stored rows. Byte re-derivation of that bundle still passes. The weekly semantic replay (the pinned commit's pytest suite) has been red since 2026-10-19, so the [vac-protocol](https://erikhill.dev/vac-protocol/) entry `model-drift/vac` is being marked invalidated rather than left listed as accepted. [REPLAY_REQUEST.md](https://github.com/egnaro9/vac-protocol/blob/main/REPLAY_REQUEST.md) walks through a replay in about ten minutes.
 
 Model providers ship silent updates. A [peer-reviewed study](https://arxiv.org/abs/2311.11123) found that on a silent model change, **58.8% of prompt+model combinations lost accuracy**, no error, no version bump, no way to know except to keep measuring. This measures, across five metrics, toggled on the dashboard:
 
