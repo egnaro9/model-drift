@@ -92,15 +92,27 @@ def test_declared_numbers_are_recomputed_not_read(bundle_inputs):
 # ── liveness: a tampered artifact cannot survive re-derivation ─────────────
 
 def test_tampered_old_row_changes_the_bundle(bundle_inputs):
-    """Add a failure to an OLD stored point — invisible to the narrative and
+    """Add a failure to an OLD stored point. Invisible to the narrative and
     the standings (both read only the newest points) but not to the flip
     analysis or the sha256 pins: the re-emitted bundle must differ, so the
-    CI diff gate fires on the cooked file."""
+    CI diff gate fires on the cooked file.
+
+    The added failure has to stay a coherent row. A point that carries
+    fails_runs is refused unless fails is one of those samples, and that
+    refusal happens before any diff, so the liveness check never reaches
+    the comparison it exists to make. Record the new sample too. The
+    October 2026 snapshot's oldest points had no fails_runs and hid this;
+    the board re-stamped on 2026-12-03 does.
+    """
     metrics = json.loads(bundle_inputs["drift_board.json"])
     victim = next(mid for mid, pts in metrics["series"].items()
                   if not mid.startswith("mock:") and len(pts) >= 3
                   and "if-json" not in (pts[0].get("fails") or []))
-    metrics["series"][victim][0].setdefault("fails", []).append("if-json")
+    point = metrics["series"][victim][0]
+    point.setdefault("fails", []).append("if-json")
+    samples = point.get("fails_runs")
+    if samples is not None:
+        samples.append(list(point["fails"]))
     tampered = {**bundle_inputs,
                 "drift_board.json": (json.dumps(metrics, indent=1)).encode()}
     honest = emit_vac.build_bundle(bundle_inputs, "abc1234")
