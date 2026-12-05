@@ -131,7 +131,11 @@ def test_the_pr_body_distinguishes_confirmed_from_unconfirmed():
     pr = next(s for s in d["jobs"]["draft"]["steps"]
               if s.get("name", "").startswith("Open a pull request"))
     run = pr["run"]
-    assert 'steps.confirm.outputs.confirmed }}" = "none"' in run, "no branch on the result"
+    # The confirmed output reaches the script through an environment variable, never
+    # by expression interpolation into the script (see test_workflow_safety.py).
+    assert pr["env"].get("CONFIRMED") == "${{ steps.confirm.outputs.confirmed }}", (
+        "the PR step does not receive the confirm result")
+    assert '"$CONFIRMED" = "none"' in run, "no branch on the result"
     head, _, tail = run.partition('= "none" ]; then')
     then_arm, _, else_arm = tail.partition("else")
     assert "UNCONFIRMED" in then_arm, "the untested arm does not say it was untested"

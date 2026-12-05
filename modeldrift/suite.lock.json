@@ -1,0 +1,7 @@
+{
+ "_comment": "Pinned by tests/test_grader_fingerprint.py. Changing a grader changes grader_hash; update this file only as a deliberate, reviewed grading revision.",
+ "suite_version": "2026-07-v3",
+ "suite_hash": "e76f17b6c56e",
+ "grader_hash": "9f2d3f377cfa",
+ "tasks": 35
+}

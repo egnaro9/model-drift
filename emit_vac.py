@@ -49,7 +49,7 @@ from modeldrift import board  # noqa: E402
 from modeldrift.policy import REL_FLOOR  # noqa: E402
 from modeldrift.flips import analyze  # noqa: E402
 from modeldrift.narrative import narrate  # noqa: E402
-from modeldrift.suite import SUITE, SUITE_VERSION, suite_hash  # noqa: E402
+from modeldrift.suite import SUITE, SUITE_VERSION, grader_hash, suite_hash  # noqa: E402
 
 ISSUER = "egnaro9/model-drift"
 
@@ -122,6 +122,7 @@ def derive(inputs: dict[str, bytes]) -> tuple[dict[str, bytes], dict]:
     series = metrics.get("series") or {}
 
     fp = {"suite_version": SUITE_VERSION, "suite_hash": suite_hash(),
+          "grader_hash": grader_hash(),
           "tasks": len(SUITE), "task_ids": [t.id for t in SUITE]}
 
     bad = board.coherence(metrics, fp["suite_version"], fp["suite_hash"],
@@ -221,23 +222,26 @@ def build_manifest(files: dict[str, bytes], numbers: dict, commit: str) -> str:
                 "derivation (standings, narrative, flips, floors) from the "
                 "stored rows, never the measurements — the rows were written "
                 "by the same scheduled job that made the model calls, and the "
-                "live probes are nondeterministic by construction (no tracked "
-                "model accepts temperature=0; a documented 9-point spread "
-                "across 3 identical runs), so no part of this claim covers "
-                "reproducing a model's answers",
+                "live probes are nondeterministic by construction (nine of "
+                "the tracked models reject a temperature parameter and the "
+                "other eight still vary above temperature 0; a documented "
+                "three-question spread across 3 identical runs), so no part "
+                "of this claim covers reproducing a model's answers",
                 "the eval-history database (full per-task prompts and answers) "
                 "is a mutable external store outside this bundle: "
                 "corroborating, never load-bearing — no bundled number "
                 "depends on it",
-                "RESULTS.md's generator reads the live eval-history API; this "
-                "bundle proves the committed table re-renders byte-identically "
-                "from the committed rows (the emitter refuses to bundle "
-                "otherwise), not that the generator ran; the two stores skip "
-                "failed probes under slightly different rules, and a future "
-                "divergence fails that gate by design",
+                "this bundle proves the committed RESULTS.md re-renders "
+                "byte-identically from the committed rows (the emitter "
+                "refuses to bundle otherwise), not that the scheduled "
+                "generator ran",
+                "grading rules are fingerprinted separately from the questions "
+                "(suite-fingerprint.json grader_hash); rows written before "
+                "per-point grader stamping carry no grader_hash, and no delta "
+                "or flip is computed across two different grading revisions",
                 "stored rows that predate per-point emission of `graded` "
                 "carry no per-run floor: their min_detectable_pts is null and "
-                "the standings' Min-detectable column prints '—' for them; "
+                "the standings' Min-detectable column prints 'n/a' for them; "
                 "the suite-level floor 100/tasks = "
                 f"{n['min_detectable_pts_full_grade']} pts is the finest this "
                 "instrument can ever resolve, and per-run floors appear as "

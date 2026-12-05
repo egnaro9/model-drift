@@ -28,7 +28,7 @@ license = {text = "MIT"}
 dev = [
     "pytest>=7",
     "pyyaml>=6",
-    "evalhistory @ git+https://github.com/egnaro9/eval-history",
+    "evalhistory @ git+https://github.com/egnaro9/eval-history@86dfeea8a5a2f91e6650f9c7de45ea3e871d0b0f",
 ]
 
 [project.scripts]

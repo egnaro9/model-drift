@@ -29,6 +29,7 @@ mismatch.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import List, Optional
 
@@ -38,8 +39,18 @@ from .providers import Model, ProviderError, call_raw, load_registry
 # keep it tiny — one short call per model is the whole cost of the check.
 _PING = "Reply with the single word: ok"
 
-# Separators a provider may append before a version/date suffix on the base id.
-_VERSION_SEPARATORS = ("-", ".", ":", "_", "@", "/")
+# What a provider may legitimately add to (or drop from) the id we asked for: a
+# date or build stamp, nothing that names a different model. `gpt-5` served as
+# `gpt-5-mini` is the cheaper-alias downgrade this check exists to catch, so a tier
+# word (mini, nano, lite, fast, turbo...) is never accepted as a "version suffix".
+# A '.' is not a separator here: `grok-4` -> `grok-4.5` is a different model.
+_VERSION_TOKEN = r"(?:\d{8}|\d{4}(?:[-_]\d{2}){0,2}|\d{2}[-_]\d{2}|\d{3}|v\d+(?:\.\d+)*|latest|preview|exp)"
+_VERSION_SUFFIX = re.compile(rf"{_VERSION_TOKEN}(?:[-_@:]{_VERSION_TOKEN})*")
+# Mode qualifiers some providers drop when they echo the id. Only ever accepted as a
+# DROPPED suffix (we asked for the qualified id and got the base one back): xAI
+# serves `grok-4-fast-non-reasoning` as `grok-4-fast`.
+_DROPPABLE_QUALIFIER = re.compile(r"(?:non[-_])?(?:reasoning|thinking)")
+_SEPARATORS = ("-", "_", "@", ":")
 
 
 def served_model_id(provider: str, raw: dict) -> Optional[str]:
@@ -47,6 +58,8 @@ def served_model_id(provider: str, raw: dict) -> Optional[str]:
     provider/response doesn't carry one. OpenAI, the OpenAI-compatible providers
     (xAI, Groq) and Anthropic all return `model`; Gemini returns `modelVersion`.
     A missing or blank value is None — 'we couldn't read it', not 'it's wrong'."""
+    if not isinstance(raw, dict):
+        return None
     if provider in ("openai", "openai-compatible", "anthropic", "mock"):
         v = raw.get("model")
     elif provider == "gemini":
@@ -59,18 +72,38 @@ def served_model_id(provider: str, raw: dict) -> Optional[str]:
 def _consistent(requested: str, served: str) -> bool:
     """Whether the requested and served ids agree.
 
-    Providers commonly return a dated/versioned variant of the base id
-    (`gpt-4o` -> `gpt-4o-2024-08-06`, `claude-opus-4-8` -> `claude-opus-4-8-20260514`,
-    `grok-4-fast-non-reasoning` served as `grok-4-fast`), so a match is: identical,
-    or one is the other followed by a version separator. A *bare* prefix is not
-    enough — `gpt-4` must not silently match `gpt-4o`, or the check would wave
-    through exactly the downgrade it exists to catch.
+    Agree means: identical (case-insensitive), or the served id is the requested one
+    plus a date or version stamp (`gpt-4o` -> `gpt-4o-2024-08-06`,
+    `claude-opus-4-8` -> `claude-opus-4-8-20260514`), or the served id drops such a
+    stamp or a reasoning-mode qualifier from the requested one
+    (`grok-4-fast-non-reasoning` served as `grok-4-fast`).
+
+    Everything else is a mismatch, deliberately including every tier change in
+    either direction: `gpt-5` served as `gpt-5-mini`, `gpt-5-mini` served as
+    `gpt-5`, `grok-4.5` served as `grok-4.5-mini`. A bare prefix is not enough
+    either: `gpt-4` must not match `gpt-4o`.
     """
     a, b = requested.strip().lower(), served.strip().lower()
+    if not a or not b:
+        return False
     if a == b:
         return True
-    lo, hi = sorted((a, b), key=len)
-    return hi.startswith(lo) and hi[len(lo):len(lo) + 1] in _VERSION_SEPARATORS
+    if b.startswith(a) and b[len(a):len(a) + 1] in _SEPARATORS:
+        return _VERSION_SUFFIX.fullmatch(b[len(a) + 1:]) is not None
+    if a.startswith(b) and a[len(b):len(b) + 1] in _SEPARATORS:
+        dropped = a[len(b) + 1:]
+        return (_VERSION_SUFFIX.fullmatch(dropped) is not None
+                or _DROPPABLE_QUALIFIER.fullmatch(dropped) is not None)
+    return False
+
+
+def _shown(value: Optional[str], limit: int = 120) -> str:
+    """A served id as printed: control characters escaped, length bounded. The
+    value comes from a provider response and goes straight into public logs."""
+    if value is None:
+        return "None"
+    r = repr(value)
+    return r if len(r) <= limit else r[:limit] + f"...(+{len(r) - limit} chars)"
 
 
 @dataclass(frozen=True)
@@ -116,7 +149,7 @@ def attest_registry(path: Optional[str] = None) -> List[Identity]:
             continue
         try:
             out.append(attest(m))
-        except ProviderError:
+        except Exception:                         # noqa: BLE001 - skipped, not failed
             continue
     return out
 
@@ -124,8 +157,9 @@ def attest_registry(path: Optional[str] = None) -> List[Identity]:
 def main(argv: Optional[List[str]] = None) -> int:
     """CLI: verify each provider serves the model it was asked for.
 
-    Exit 1 on any mismatch so CI can gate on it; `--strict` also fails on an
-    unverified model (a provider that doesn't echo an id at all).
+    Exit 1 on any mismatch or any failed call, so neither can pass silently;
+    `--strict` also fails on an unverified model (a provider that doesn't echo an
+    id at all). The daily job runs this as a non-blocking step.
     """
     import argparse
 
@@ -135,30 +169,38 @@ def main(argv: Optional[List[str]] = None) -> int:
                    help="exit non-zero if any model is unverified, not only on a mismatch")
     args = p.parse_args(argv)
 
-    mismatches, unverified, checked = 0, 0, 0
+    attempted = verified = mismatches = unverified = failed = 0
     for m in load_registry(args.registry):
         if not m.available:
             continue
-        checked += 1
+        attempted += 1
         try:
             ident = attest(m)
-        except ProviderError as e:
-            # 400 chars, not 110. At 110 the url ate the budget and the provider's own
-            # message — the only actionable part — was cut off exactly where it started.
-            # Three providers sat dark for weeks partly because this line could not say why.
-            print(f"  {m.label:26} — call failed (reliability, not identity): {str(e)[:400]}")
+        except Exception as e:                    # noqa: BLE001 - one model, not the run
+            # A call that failed verified NOTHING. It is counted as failed, never as
+            # checked, so the summary cannot read "0 mismatch(es)" over a run in which
+            # every call returned 401. 400 chars: at 110 the url ate the budget and
+            # the provider's own message was cut off exactly where it started.
+            failed += 1
+            msg = " ".join("".join(c if c.isprintable() else " " for c in str(e)).split())
+            print(f"  {m.label:26} call failed, identity NOT verified: {type(e).__name__}: {msg[:400]}")
             continue
         if ident.status == "MISMATCH":
+            verified += 1
             mismatches += 1
-            print(f"  {m.label:26} MISMATCH — asked {ident.requested!r}, served {ident.served!r}")
+            print(f"  {m.label:26} MISMATCH, asked {_shown(ident.requested)}, served {_shown(ident.served)}")
         elif ident.status == "unverified":
             unverified += 1
-            print(f"  {m.label:26} unverified — provider did not echo a model id")
+            print(f"  {m.label:26} unverified, provider did not echo a model id")
         else:
-            print(f"  {m.label:26} ok — served {ident.served}")
+            verified += 1
+            print(f"  {m.label:26} ok, served {_shown(ident.served)}")
 
-    print(f"\n{checked} checked · {mismatches} mismatch(es) · {unverified} unverified")
-    if mismatches:
+    print(f"\n{attempted} attempted · {verified} verified · {mismatches} mismatch(es) · "
+          f"{unverified} unverified · {failed} failed")
+    if attempted == 0:
+        print("nothing was attempted: no model has a key set")
+    if mismatches or failed:
         return 1
     if unverified and args.strict:
         return 1

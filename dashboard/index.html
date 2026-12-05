@@ -278,7 +278,17 @@ const MODELS = [
   { id: "groq:gpt-oss-20b",              label: "GPT-OSS 20B",        color: "#96b544", group: "OpenAI (Groq)", tier: "mini" },
   { id: "groq:qwen3.8-27b",             label: "Qwen3.8 27B",        color: "#7c3aed", group: "Qwen (Groq)",   tier: "mid" },
 ];
-const esc = s => String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// A colour reaches style and SVG attributes, so only a plain hex colour is allowed.
+const safeColor = c => /^#[0-9a-fA-F]{3,8}$/.test(String(c)) ? String(c) : "#8b8b8b";
+// Only https links leave this page. A javascript: or data: URL in notes.json would
+// otherwise run in the page's origin when clicked.
+const safeHref = u => { try { const x = new URL(String(u)); return x.protocol === "https:" ? x.href : null; } catch (e) { return null; } };
+// Percentages are TRUNCATED to one decimal, never rounded up: 82.857% shows as
+// 82.8%, the same as RESULTS.md and the generated prose.
+const pct1 = v => (Math.floor(v * 1000 + 1e-6) / 10).toFixed(1) + "%";
+const pts1 = d => { const a = Math.floor(Math.abs(d) * 1000 + 1e-6) / 10; return `${d < 0 && a ? "-" : "+"}${a.toFixed(1)} pts`; };
+const pct0 = v => Math.floor(v * 100 + 1e-6) + "%";
 // read the metrics time series straight from the repo (raw is CORS-open and always
 // current) — the weekly runner commits it with [skip ci], so Pages never rebuilds
 // to re-serve a same-origin copy; raw sidesteps that entirely.
@@ -294,8 +304,8 @@ const METRICS_FALLBACK = "https://raw.githubusercontent.com/egnaro9/model-drift/
 // from drift_board.json. betterUp says which direction is "good" (latency: lower).
 const METRICS = {   // eps = the delta below which a change counts as "stable" (fractions: tiny; counts: 0.5)
   accuracy:  { label:"Accuracy", betterUp:true, eps:1e-9, frac:true,
-               fmt:v=>(v*100).toFixed(1)+"%", tick:v=>(v*100).toFixed(0)+"%",
-               dfmt:d=>`${d>=0?"+":""}${(d*100).toFixed(1)} pts`, verbs:["improved","regressed"] },
+               fmt:pct1, tick:v=>(v*100).toFixed(0)+"%",
+               dfmt:pts1, verbs:["improved","regressed"] },
   latency:   { label:"Speed", betterUp:false, eps:0.5, frac:false,
                fmt:v=>v>=1000?`${(v/1000).toFixed(2)} s`:`${v.toFixed(0)} ms`,
                tick:v=>v>=1000?`${(v/1000).toFixed(1)}s`:`${v.toFixed(0)}ms`,
@@ -304,11 +314,11 @@ const METRICS = {   // eps = the delta below which a change counts as "stable" (
                fmt:v=>`${v.toFixed(0)} chars`, tick:v=>v.toFixed(0),
                dfmt:d=>`${d>=0?"+":""}${d.toFixed(0)}`, verbs:["longer","shorter"] },
   reliability:{ label:"Reliability", betterUp:true, eps:1e-9, frac:true,
-               fmt:v=>(v*100).toFixed(1)+"%", tick:v=>(v*100).toFixed(0)+"%",
-               dfmt:d=>`${d>=0?"+":""}${(d*100).toFixed(1)} pts`, verbs:["steadier","flakier"] },
+               fmt:pct1, tick:v=>(v*100).toFixed(0)+"%",
+               dfmt:pts1, verbs:["steadier","flakier"] },
   refusals:  { label:"Refusals", betterUp:false, eps:1e-9, frac:true,
-               fmt:v=>(v*100).toFixed(1)+"%", tick:v=>(v*100).toFixed(0)+"%",
-               dfmt:d=>`${d>=0?"+":""}${(d*100).toFixed(1)} pts`, verbs:["more","fewer"] },
+               fmt:pct1, tick:v=>(v*100).toFixed(0)+"%",
+               dfmt:pts1, verbs:["more","fewer"] },
 };
 
 // Per-capability accuracy. The suite tags every task with what it exercises, and
@@ -323,8 +333,8 @@ for (const k of KINDS) {
   METRICS["kind:" + k] = {
     label: k.replace(/-/g, " ").replace(/^./, c => c.toUpperCase()),
     betterUp:true, eps:1e-9, frac:true,
-    fmt:v=>(v*100).toFixed(0)+"%", tick:v=>(v*100).toFixed(0)+"%",
-    dfmt:d=>`${d>=0?"+":""}${(d*100).toFixed(0)} pts`, verbs:["improved","regressed"] };
+    fmt:pct0, tick:v=>(v*100).toFixed(0)+"%",
+    dfmt:d=>`${d<0&&Math.floor(Math.abs(d)*100+1e-6)?"-":"+"}${Math.floor(Math.abs(d)*100+1e-6)} pts`, verbs:["improved","regressed"] };
 }
 
 // viewer's hidden models + chosen metric — both persisted so the view sticks
@@ -395,7 +405,7 @@ function renderLegend() {
     const chips = byGroup.get(g).map(m => {
       const off = hidden.has(m.id) ? " off" : "";
       return `<button type="button" class="chip${off}" data-id="${m.id}" aria-pressed="${!hidden.has(m.id)}">`
-           + `<span class="swatch" style="background:${m.color}"></span>${esc(m.label)}</button>`;
+           + `<span class="swatch" style="background:${safeColor(m.color)}"></span>${esc(m.label)}</button>`;
     }).join("");
     return `<div class="grp"><span class="glabel">${esc(g)}</span>${chips}</div>`;
   }).join("");
@@ -475,8 +485,8 @@ function render() {
     svg += `<text class="tick" x="${W-m.r}" y="${H-8}" text-anchor="end">${new Date(x1).toLocaleDateString()}</text>`;
     for (const s of visWithData){
       const pp = pts(s);
-      svg += `<polyline class="series" points="${pp.map(r=>`${px(r.t)},${py(r.v)}`).join(" ")}" stroke="${s.color}"/>`;
-      svg += pp.map(r=>`<circle class="dot" cx="${px(r.t)}" cy="${py(r.v)}" r="3" fill="${s.color}"/>`).join("");
+      svg += `<polyline class="series" points="${pp.map(r=>`${px(r.t)},${py(r.v)}`).join(" ")}" stroke="${safeColor(s.color)}"/>`;
+      svg += pp.map(r=>`<circle class="dot" cx="${px(r.t)}" cy="${py(r.v)}" r="3" fill="${safeColor(s.color)}"/>`).join("");
     }
 
     // When every visible model sits on the same value, the chart is N lines
@@ -505,7 +515,7 @@ function render() {
   document.getElementById("tbody").innerHTML = vis.map(m => {
     const pp = pts(m);
     if (!pp.length)
-      return `<tr><td><span class="swatch" style="background:${m.color}"></span>${esc(m.label)}</td>
+      return `<tr><td><span class="swatch" style="background:${safeColor(m.color)}"></span>${esc(m.label)}</td>
         <td class="num" colspan="4" style="color:var(--fg-faint)">no data yet</td></tr>`;
     const latest = pp.at(-1), prev = pp.length>1 ? pp.at(-2) : null;
     const d = prev ? latest.v - prev.v : null;
@@ -522,7 +532,7 @@ function render() {
       badge = `<span class="badge ${cls}">${arrow} ${word}</span>`;
     }
     return `<tr>
-      <td><span class="swatch" style="background:${m.color}"></span>${esc(m.label)}</td>
+      <td><span class="swatch" style="background:${safeColor(m.color)}"></span>${esc(m.label)}</td>
       <td class="num">${cfg.fmt(latest.v)}</td>
       <td class="num" style="color:${dcolor}">${dtxt}</td>
       <td>${badge}</td>
@@ -596,7 +606,8 @@ function noteEl(n) {
     });
     actions.append(btn);
   }
-  if (n.pr) { const a = document.createElement("a"); a.href = n.pr; a.target = "erikhill-out"; a.className = "note-src"; a.textContent = "source →"; actions.append(a); }
+  const prHref = n.pr ? safeHref(n.pr) : null;
+  if (prHref) { const a = document.createElement("a"); a.href = prHref; a.target = "erikhill-out"; a.className = "note-src"; a.textContent = "source →"; actions.append(a); }
   if (actions.childNodes.length) d.append(actions);
   return d;
 }

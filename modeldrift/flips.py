@@ -38,7 +38,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from typing import Any, Optional
 
-from .policy import trusted_points
+from .policy import same_grading, trusted_points
 
 # A task failing on at least this many distinct providers in one day is treated
 # as an accusation against the probe rather than against the models.
@@ -60,12 +60,15 @@ def flips_for_model(points: list[dict]) -> list[dict]:
     A flip is a task changing pass/fail state from one stored run to the next.
     Returns one entry per task that ever flipped, with how often it did.
     """
-    seen = [(p.get("t", ""), set(p.get("fails") or [])) for p in points if "fails" in p]
+    kept = [p for p in points if "fails" in p]
+    seen = [(p.get("t", ""), set(p.get("fails") or [])) for p in kept]
     if len(seen) < 2:
         return []
     counts: Counter = Counter()
     last_dir: dict[str, str] = {}
-    for (_, prev), (t, cur) in zip(seen, seen[1:]):
+    for i, ((_, prev), (t, cur)) in enumerate(zip(seen, seen[1:])):
+        if not same_grading(kept[i], kept[i + 1]):
+            continue    # a grading revision, not the model: never a flip
         for task in (cur - prev):
             counts[task] += 1
             last_dir[task] = f"broke on {_day(t)}"

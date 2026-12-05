@@ -162,7 +162,14 @@ def claim_cheap_matches_flagship(rows: Sequence[Row]) -> Optional[str]:
             continue
         flagship = flagships[0]
         winners = [r for r in cheap if r.acc >= flagship.acc]
-        if winners and (best is None or len(winners) > len(best[1])):
+        # EVERY cheaper tier, or the claim does not fire. The sentence concludes
+        # "within that lab, paying more buys no accuracy", which is a claim about the
+        # lab's cheaper tiers as a whole. It used to fire on the ones that won and
+        # stay silent about the rest: GPT-5 mini and nano at 100% "matched the
+        # flagship" while GPT-4o mini, the same lab's mini tier, sat at 80%.
+        if len(winners) != len(cheap):
+            continue
+        if best is None or len(winners) > len(best[1]):
             best = (group, winners, flagship)
     if not best:
         return None
@@ -182,11 +189,17 @@ def claim_cheap_matches_flagship(rows: Sequence[Row]) -> Optional[str]:
               ", ".join(parts[:-1]) + f", and {parts[-1]}")
     plural = "" if len(winners) == 1 else "s"
     # Scoped to the lab it was computed over. "the cheap seat costs nothing"
-    # reads as a claim about cheap models generally, and on this same board
-    # Meta's and OpenAI's cheaper tiers cost a great deal.
-    return (f"<strong>{group}'s cheaper tier{plural} {verb} its own flagship</strong> — "
-            f"{scores}, against {flagship.label} at {_pct(flagship.acc)} — so within "
-            f"that lab, on this suite, paying more buys no accuracy.")
+    # reads as a claim about cheap models generally, and on other labs on this
+    # same board the cheaper tiers cost a great deal.
+    if len(winners) > 1:
+        subject = "every cheaper tier"
+    else:
+        subject = "its cheaper tier"
+        verb = {"beat": "beats", "match": "matches"}.get(verb, "matches or beats")
+    return (f"<strong>{group}: {subject} {verb} "
+            f"its own flagship</strong> ({scores}, against {flagship.label} at "
+            f"{_pct(flagship.acc)}), so within that lab, on this suite, paying more buys "
+            f"no accuracy.")
 
 
 def claim_perfect_scores(rows: Sequence[Row]) -> Optional[str]:

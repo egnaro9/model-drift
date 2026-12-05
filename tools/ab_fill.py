@@ -18,7 +18,9 @@ import argparse, json, os, re, subprocess, sys
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-LOG = Path.home() / "Desktop/Resume/POSTING_AB_LOG.md"
+# The log is a private document outside this repository. Its location is local
+# configuration, not something to commit: pass --log or set POSTING_AB_LOG.
+LOG = os.environ.get("POSTING_AB_LOG", "POSTING_AB_LOG.md")
 API = "https://dev.to/api/articles/me/published?per_page=100"
 
 # The table this tool may touch. Any other table in the file is off limits: the

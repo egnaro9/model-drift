@@ -43,12 +43,19 @@ on:
 permissions:
   contents: read
 
+# Every `run:` uses bash with pipefail (`bash --noprofile --norc -eo pipefail {0}`).
+# The runner's default is `bash -e {0}`, where `a | grep b` passes when `a` fails.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   push:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
       - run: pip install -e .
@@ -86,6 +93,8 @@ jobs:
         if: steps.pick.outputs.count != '0'
         env:
           DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
+          DRY_RUN: "${{ inputs.dry_run }}"
+          FILES: ${{ steps.pick.outputs.files }}
         run: |
           set -euo pipefail
           # inputs.dry_run is EMPTY on a schedule trigger, so this must test for
@@ -94,9 +103,9 @@ jobs:
           # failure this workflow exists to prevent, wearing the workflow's own
           # clothes. workflow_dispatch still defaults to true, so a hand-run is
           # safe unless asked otherwise.
-          if [ "${{ inputs.dry_run }}" = "true" ]; then
+          if [ "$DRY_RUN" = "true" ]; then
             echo "dry run (dispatch default); pass dry_run=false to push for real"
-            python tools/devto_push.py --dry-run ${{ steps.pick.outputs.files }}
+            python tools/devto_push.py --dry-run $FILES
           else
-            python tools/devto_push.py ${{ steps.pick.outputs.files }}
+            python tools/devto_push.py $FILES
           fi

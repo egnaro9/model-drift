@@ -110,7 +110,9 @@ def test_metrics_file_accumulates_and_skips_total_failures(tmp_path):
                           # graded this row, the accuracy denominator the
                           # min-detectable floor divides by, and every
                           # sample's failure identity
-                          "suite", "suite_hash", "graded", "fails_runs"}
+                          "suite", "suite_hash", "graded", "fails_runs",
+                          # which grading rules scored it (no comparison crosses two)
+                          "grader_hash"}
     assert isinstance(point["fails"], list)
     from modeldrift.suite import SUITE_VERSION
     assert point["suite"] == SUITE_VERSION and point["suite_hash"] == suite_hash()

@@ -16,6 +16,12 @@ concurrency:
   group: draft
   cancel-in-progress: false
 
+# Every `run:` uses bash with pipefail (`bash --noprofile --norc -eo pipefail {0}`).
+# The runner's default is `bash -e {0}`, where `a | grep b` passes when `a` fails.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   draft:
     # Only off a probe that actually recorded something. Drafting from a failed
@@ -24,12 +30,13 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: main
           fetch-depth: 0
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with: { python-version: "3.12" }
       - run: pip install -e .
 
@@ -166,18 +173,34 @@ jobs:
 
       # A draft is worthless if it cannot be read on a phone, and a PR body is
       # where it will be read. The whole post goes in the body, not just a link.
+      # NO EXPRESSION INTERPOLATION IN THIS SCRIPT. The headline can come from
+      # another repository's findings.json (modeldrift.external), and
+      # `${{ steps.find.outputs.headline }}` pasted into `run:` is spliced into the
+      # shell source before bash parses it, so a quote and a `$( )` in a headline
+      # executed with this job's write token. Step outputs reach the script only as
+      # environment variables, which bash never re-parses as code.
       - name: Open a pull request with the draft
         if: steps.find.outputs.count != '' && steps.find.outputs.count != '0' && steps.confirm.outputs.survived == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          HEADLINE: ${{ steps.find.outputs.headline }}
+          DRAFTS: ${{ steps.find.outputs.drafts }}
+          CONFIRMED: ${{ steps.confirm.outputs.confirmed }}
         run: |
           set -euo pipefail
+          # Draft paths are generated as posts/<date>-<slug>.md; anything else is refused.
+          read -r -a draft_files <<< "$DRAFTS"
+          for f in "${draft_files[@]}"; do
+            if ! [[ "$f" =~ ^posts/[A-Za-z0-9._-]+\.md$ ]] || [ ! -f "$f" ]; then
+              echo "::error::unexpected draft path"; exit 1
+            fi
+          done
           branch="draft/$(date -u +%Y-%m-%d)-$GITHUB_RUN_ID"
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"
           git add posts
-          git commit -m "draft: ${{ steps.find.outputs.headline }}"
+          git commit -m "draft: $HEADLINE"
           git push origin "$branch"
 
           {
@@ -185,12 +208,12 @@ jobs:
             echo "matter says \`status: draft\`, so it is not on the site and will"
             echo "not be indexed."
             echo
-            if [ "${{ steps.confirm.outputs.confirmed }}" = "none" ]; then
+            if [ "$CONFIRMED" = "none" ]; then
               echo "> **UNCONFIRMED.** Nothing in this batch was a score move, so no"
               echo "> confirming probe could test it. A re-run measures accuracy and"
               echo "> says nothing about whether a task flipped. Treat this as a lead."
             else
-              echo "> **CONFIRMED.** ${{ steps.confirm.outputs.confirmed }} finding(s)"
+              echo "> **CONFIRMED.** $CONFIRMED finding(s)"
               echo "> were re-probed before this PR opened, and the move exceeded the"
               echo "> spread measured in that fresh run. See the Confirm table in the"
               echo "> job summary for the numbers."
@@ -208,7 +231,7 @@ jobs:
             echo
             echo "---"
             echo
-            cat ${{ steps.find.outputs.drafts }}
+            cat -- "${draft_files[@]}"
           } > "$RUNNER_TEMP/body.md"
 
           # A repo can forbid Actions from opening pull requests, and this one
@@ -218,7 +241,7 @@ jobs:
           # back to a compare link keeps the job green and keeps the draft
           # one click from review.
           if gh pr create \
-              --title "Draft: ${{ steps.find.outputs.headline }}" \
+              --title "Draft: $HEADLINE" \
               --body-file "$RUNNER_TEMP/body.md" \
               --base main --head "$branch"; then
             echo "opened a pull request"

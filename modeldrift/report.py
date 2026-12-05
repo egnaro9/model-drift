@@ -293,34 +293,86 @@ def fill_graded_from_metrics(statuses: List[ModelStatus], metrics: dict) -> None
             s.graded = int(g)
 
 
+def pct1(fraction: float) -> str:
+    """A fraction as a percentage to one decimal, TRUNCATED, never rounded up.
+
+    82.857% prints as 82.8%, not 82.9%. The narrative already truncated; the
+    standings table and the dashboard rounded, so the same score read higher in
+    the table than in the prose beside it. The epsilon absorbs binary floating
+    point (0.58 * 100 is 57.99999999999999) without reaching the next tenth from
+    a value genuinely below it.
+    """
+    return f"{math.floor(fraction * 1000 + 1e-6) / 10:.1f}"
+
+
+def pts1(delta: float) -> str:
+    """A signed move in points to one decimal, truncated toward zero."""
+    v = math.floor(abs(delta) * 1000 + 1e-6) / 10
+    sign = "-" if delta < 0 and v else "+"
+    return f"{sign}{v:.1f}"
+
+
+def below_floor(delta: Optional[float], floor: Optional[float]) -> bool:
+    """Whether a nonzero move is smaller than the arithmetic floor.
+
+    Compared with the board's storage tolerance, the same margin clears_floor uses,
+    so a one-item move flags (or not) the same way whether it was stored as
+    -0.0286 or -0.0285.
+    """
+    if floor is None or delta is None:
+        return False
+    move = abs(delta) * 100
+    return 1e-9 < move < floor - POINT_TOLERANCE
+
+
+def display_verdict(s: ModelStatus) -> str:
+    """The verdict the PUBLIC table prints.
+
+    The raw verdict calls any drop "regressed", including one item flipping inside
+    the model's own run-to-run spread, which is exactly the move regressions() and
+    the findings gate refuse to report. The table printed those in red anyway, so
+    four single-item moves sat under "regressed" while no alert fired. A move that
+    does not clear the reportable threshold is shown as "within noise".
+    """
+    if s.verdict in ("regressed", "improved") and s.delta is not None:
+        if not clears_floor(abs(s.delta) * 100, reportable_threshold(s.graded, s.noise_pts)):
+            return "within noise"
+    return s.verdict
+
+
 def results_md(statuses: List[ModelStatus]) -> str:
-    icon = {"regressed": "🔴", "improved": "🟢", "unchanged": "⚪", "baseline": "🔵", "no-data": "⚫"}
+    icon = {"regressed": "🔴", "improved": "🟢", "unchanged": "⚪", "baseline": "🔵",
+            "no-data": "⚫", "within noise": "⚪"}
     rows = []
     for s in statuses:
         if s.latest is None:
-            rows.append(f"| {s.label} | — | — | — | ⚫ no runs yet |")
+            rows.append(f"| {s.label} | n/a | n/a | n/a | ⚫ no runs yet |")
             continue
-        d = "—" if s.delta is None else f"{s.delta*100:+.1f} pts"
+        d = "n/a" if s.delta is None else f"{pts1(s.delta)} pts"
         floor = min_detectable_change(s.graded)
         # Print the floor beside the delta so a movement smaller than one question cannot
-        # be read as a result. Flag it explicitly when the delta is under the floor — that
+        # be read as a result. Flag it explicitly when the delta is under the floor: that
         # is the denominator moving, not the model.
         if floor is None:
-            f_txt = "—"
-        elif s.delta is not None and 1e-9 < abs(s.delta * 100) < floor:
+            f_txt = "n/a"
+        elif below_floor(s.delta, floor):
             f_txt = f"±{floor:.1f} ⚠ below floor"
         else:
             f_txt = f"±{floor:.1f}"
+        v = display_verdict(s)
         rows.append(
-            f"| {s.label} | {s.latest*100:.1f}% | {d} | {f_txt} | {icon[s.verdict]} {s.verdict} |"
+            f"| {s.label} | {pct1(s.latest)}% | {d} | {f_txt} | {icon[v]} {v} |"
         )
     return (
-        f"# Latest standings — suite `{SUITE_VERSION}`\n\n"
+        f"# Latest standings, suite `{SUITE_VERSION}`\n\n"
         "_Auto-generated after each scheduled probe. Live chart: "
         "[egnaro9.github.io/model-drift](https://egnaro9.github.io/model-drift/)._\n\n"
+        "Percentages are truncated to one decimal, never rounded up. A move that does not "
+        "clear the model's reportable threshold (the larger of the arithmetic floor and its "
+        "own recent run-to-run spread) is shown as *within noise*, not as a regression.\n\n"
         "**Min detectable** is the smallest movement a run could show: `100 / graded calls`. "
-        "Accuracy is scored over graded calls only — a truncated call leaves the denominator "
-        "rather than counting as wrong — so the floor is not a constant, and a delta beneath "
+        "Accuracy is scored over graded calls only (a truncated call leaves the denominator "
+        "rather than counting as wrong), so the floor is not a constant, and a delta beneath "
         "it is the denominator moving, not the model.\n\n"
         f"**Reliability floor** is {REL_FLOOR}: accuracy from runs below it "
         "is not scored, because a rate limit or outage makes a call absent "
@@ -352,13 +404,25 @@ def regressions(statuses: List[ModelStatus]) -> List[ModelStatus]:
     return out
 
 
+def new_regressions(statuses: List[ModelStatus]) -> List[ModelStatus]:
+    """regressions() that belong to the run that just happened.
+
+    A model whose newer runs all fall below the reliability floor keeps the same
+    floored standing, so the same regression re-derived every day and opened a fresh
+    issue each time. The event happened once, on the run that produced the trusted
+    point. It is new only while that point is still the model's newest observation:
+    when the newest raw point did not qualify, the regression is old news.
+    """
+    return [s for s in regressions(statuses) if s.observed_qualified is not False]
+
+
 def alert_issue(regs: List[ModelStatus]) -> tuple[str, str]:
     """(title, body) for a GitHub issue — the automatic 'go look' trigger."""
     worst = min(regs, key=lambda s: s.delta)
-    title = f"Drift: {len(regs)} model(s) regressed — {worst.label} {worst.delta*100:+.1f} pts"
+    title = f"Drift: {len(regs)} model(s) regressed: {worst.label} {pts1(worst.delta)} pts"
     body = ["A scheduled probe found a regression against the previous run:\n"]
     for s in regs:
-        body.append(f"- **{s.label}**: {s.delta*100:+.1f} pts → now {s.latest*100:.1f}%")
+        body.append(f"- **{s.label}**: {pts1(s.delta)} pts → now {pct1(s.latest)}%")
     body.append("\nChart: https://egnaro9.github.io/model-drift/ · A draft writeup is attached to the "
                 "workflow run. Post it if it's worth saying.")
     return title, "\n".join(body)
@@ -370,16 +434,16 @@ def social_draft(regs: List[ModelStatus], all_statuses: List[ModelStatus]) -> st
     tracked = [s for s in all_statuses if s.latest is not None]
     lines = [
         f"Caught an LLM regression this week with my public drift tracker.\n",
-        f"**{worst.label}** dropped **{worst.delta*100:+.1f} points** on a frozen, "
-        "deterministically-graded suite: same questions, same grader. No model here accepts a "
-        "temperature, so it is the "
-        "model that moved, not the test.\n",
+        f"**{worst.label}** dropped **{pts1(worst.delta)} points** on a frozen, "
+        "deterministically-graded suite: same questions, same grader, so it is the model "
+        "that moved, not the test. The move clears both the arithmetic floor and the "
+        "model's own run-to-run spread.\n",
     ]
     if len(regs) > 1:
-        lines.append("Also down: " + ", ".join(f"{s.label} ({s.delta*100:+.1f})" for s in regs if s is not worst) + ".\n")
+        lines.append("Also down: " + ", ".join(f"{s.label} ({pts1(s.delta)})" for s in regs if s is not worst) + ".\n")
     lines += [
         "Providers ship silent updates; a prompt that worked can quietly get worse with no error. "
-        "So I run a fixed suite against the live models weekly and keep every score.\n",
+        "So I run a fixed suite against the live models daily and keep every score.\n",
         "Live chart + how it works: https://egnaro9.github.io/model-drift/",
         "Code (suite, graders, runner): https://github.com/egnaro9/model-drift",
         "",
@@ -402,15 +466,15 @@ def append_stub_note(path: str, regs: List[ModelStatus], today: str) -> bool:
     stub = {
         "date": today,
         "run_key": run_key,
-        "title": f"Regression: {worst.label} {worst.delta * 100:+.1f} pts",
+        "title": f"Regression: {worst.label} {pts1(worst.delta)} pts",
         "metric": "accuracy",
         "models": [s.id for s in regs],
         "summary": (f"{len(regs)} model(s) regressed against the previous run; worst was "
-                    f"{worst.label} at {worst.delta * 100:+.1f} pts. Auto-logged — "
+                    f"{worst.label} at {pts1(worst.delta)} pts. Auto-logged; "
                     "confirm it's real before writing it up."),
         "body": [{"p": "Auto-logged when the scheduled probe flagged a run-over-run "
                        "regression. Before this becomes a post, check the run log and the "
-                       "Reliability metric — a rate limit or provider outage can look exactly "
+                       "Reliability metric: a rate limit or provider outage can look exactly "
                        "like a regression. If it holds up, the written explanation goes here."}],
         "stub": True,
     }
@@ -426,7 +490,8 @@ def append_stub_note(path: str, regs: List[ModelStatus], today: str) -> bool:
     if any(n.get("stub") and n.get("run_key") == run_key for n in notes):
         return False   # same runs compared: a frozen standing, not a new event
     notes.insert(0, stub)
-    p.write_text(json.dumps(notes, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    from .fsutil import atomic_write_text
+    atomic_write_text(p, json.dumps(notes, indent=2, ensure_ascii=False) + "\n")
     return True
 
 
@@ -470,12 +535,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     # rather than the Model dataclasses load_registry builds.
     registry = [{"id": m.id, "label": m.label} for m in load_registry()]
     statuses = statuses_from_series(metrics.get("series") or {}, registry)
-    with open(args.results, "w", encoding="utf-8") as fh:
-        fh.write(results_md(statuses))
+    from .fsutil import atomic_write_text
+    atomic_write_text(args.results, results_md(statuses))
     print(f"wrote {args.results}")
 
-    regs = regressions(statuses)
-    # Signal the workflow (only alert/draft on real news).
+    regs = new_regressions(statuses)
+    # Signal the workflow (only alert/draft on real news, and only on the run that made it).
     gh_out = os.environ.get("GITHUB_OUTPUT")
     if gh_out:
         with open(gh_out, "a") as fh:

@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from .board import results_md_offline
+from .fsutil import atomic_write_text
 from .narrative import narrate
 
 
@@ -32,12 +33,12 @@ def rederive(board_path: str, registry_path: str,
     written = []
     results = results_md_offline(board.get("series") or {}, registry)
     if Path(results_path).read_text(encoding="utf-8") != results:
-        Path(results_path).write_text(results, encoding="utf-8")
+        atomic_write_text(results_path, results)
         written.append(results_path)
 
     story = json.dumps(narrate(board, registry), indent=1) + "\n"
     if Path(narrative_path).read_text(encoding="utf-8") != story:
-        Path(narrative_path).write_text(story, encoding="utf-8")
+        atomic_write_text(narrative_path, story)
         written.append(narrative_path)
     return written
 

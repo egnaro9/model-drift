@@ -1,13 +1,13 @@
 name: track
 on:
   schedule:
-    # Daily. The suite is 35 short prompts against 16 models — cents a day —
-    # and a weekly point makes a chart you can't read for a month. Daily also
+    # Daily. The suite is 35 short prompts against 17 models, and a weekly
+    # point makes a chart you can't read for a month. Daily also
     # means a real regression shows up within a day instead of within a week.
     - cron: "17 8 * * *"      # every day at 08:17 UTC
   workflow_dispatch:           # or run it by hand from the Actions tab
 # Two probes must never run at once. Not for correctness - the commit step
-# rebases and retries, so nothing is lost - but because each run is ~1,700 real
+# rebases and retries, so nothing is lost - but because each run is ~1,800 real
 # API calls, and an overlap spends that twice to record two points hours apart
 # on a chart whose x-axis is days. Queue instead of cancelling: a run already
 # in flight has already spent the money.
@@ -18,24 +18,35 @@ concurrency:
 permissions:
   contents: write              # to commit the updated RESULTS.md
   issues: write                # to open a regression alert issue
+# Every `run:` uses bash with pipefail (`bash --noprofile --norc -eo pipefail {0}`).
+# The runner's default is `bash -e {0}`, where `a | grep b` passes when `a` fails.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   probe:
     runs-on: ubuntu-latest
+    # A bound on the whole job. Each call has a 60 s socket timeout, but a
+    # slow-drip endpoint resets that on every byte, and the runner default is 6 h.
+    timeout-minutes: 150
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
       # evalhistory and a driver are needed only for the direct database write that
       # replaced the retired eval-history HTTP API. modeldrift imports them lazily,
       # inside the write, so the probe still runs anywhere; this is the one place
       # that needs them installed.
+      # Pinned to a commit: this job holds every provider key and DATABASE_URL, so
+      # whatever eval-history's main holds tomorrow must not run here unreviewed.
       - run: |
           pip install -e .
-          pip install 'evalhistory @ git+https://github.com/egnaro9/eval-history' \
-                      'psycopg[binary]>=3.1'
+          pip install 'evalhistory @ git+https://github.com/egnaro9/eval-history@86dfeea8a5a2f91e6650f9c7de45ea3e871d0b0f' \
+                      'psycopg[binary]==3.3.9'
 
-      # Before spending ~1,700 calls scoring the models, check the providers are
+      # Before spending ~1,800 calls scoring the models, check the providers are
       # actually serving the models we asked for. A silently-swapped backend
       # (alias, routing downgrade, wrong deploy) would otherwise be recorded as
       # the model drifting. Non-blocking: a mismatch is news to surface (the step
@@ -51,6 +62,7 @@ jobs:
         run: python -m modeldrift.identity
 
       - name: Probe the models that have a key set
+        id: probe
         env:
           # Each is optional — the runner skips any model whose key is absent,
           # so you fund exactly the models you add here as secrets.
@@ -67,8 +79,15 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python -m modeldrift.run
 
-      - name: Report — update standings, alert only on a regression
+      # The probe exits 1 when a whole credential is dark (or a model's probe
+      # crashed), so the job goes red. That must not throw away the other models'
+      # points, which the probe has already written to the board: report and
+      # commit run whenever the probe step ran to completion, pass or fail. A
+      # crash before the board write leaves the board untouched (the write is
+      # atomic), so the commit step then finds nothing to commit.
+      - name: Report, update standings, alert only on a regression
         id: report
+        if: ${{ !cancelled() && (steps.probe.outcome == 'success' || steps.probe.outcome == 'failure') }}
         run: |
           python -m modeldrift.report \
             --results RESULTS.md \
@@ -77,6 +96,7 @@ jobs:
             --notes dashboard/notes.json
 
       - name: Commit the updated standings
+        if: ${{ !cancelled() && steps.report.outcome == 'success' }}
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -94,7 +114,8 @@ jobs:
               # A content conflict, not a non-fast-forward. The only files that
               # can conflict here are RESULTS.md and narrative.json, which are
               # pure functions of the board, and drift_board.json merges cleanly
-              # because each run appends its own points. Text-merging a derived
+              # because each run only appends its own points (history is never
+              # trimmed, so the older end of a series does not change). Text-merging a derived
               # file is the wrong operation: take the merged inputs and derive
               # it again. This lost a 47-minute run once, on 2026-09-22.
               conflicts=$(git diff --name-only --diff-filter=U)
@@ -121,12 +142,20 @@ jobs:
 
       # ── news, not schedule: the next two only fire on a real regression ──
       - name: Open a regression alert issue
-        if: steps.report.outputs.regressed == 'true'
+        if: ${{ !cancelled() && steps.report.outputs.regressed == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           title=$(head -1 "$RUNNER_TEMP/alert.md")
           body=$(tail -n +3 "$RUNNER_TEMP/alert.md")
+          # One issue per event. report.py only raises a regression on the run
+          # that produced it, and this is the second guard: an OPEN drift issue
+          # with the same title means the event is already being looked at.
+          if gh issue list --state open --label drift --limit 100 --json title \
+               --jq '.[].title' | grep -Fx -- "$title" >/dev/null; then
+            echo "an open drift issue already has this title; not opening a duplicate"
+            exit 0
+          fi
           # Ensure the label exists first. A missing 'drift' label made
           # `gh issue create --label drift` fail, and the trailing `|| true`
           # swallowed it — so a real regression opened no issue at all. Create
@@ -136,8 +165,8 @@ jobs:
           gh issue create --title "$title" --body "$body" --label drift
 
       - name: Upload the ready-to-post draft (post it by hand, if it's worth saying)
-        if: steps.report.outputs.regressed == 'true'
-        uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.report.outputs.regressed == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: social-draft
           path: ${{ runner.temp }}/draft.md

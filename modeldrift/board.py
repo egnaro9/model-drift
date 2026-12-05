@@ -27,7 +27,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 # trusted_points moved to policy.py when flips.py became a second consumer.
 # Re-exported here because callers and tests import it from board.
-from .policy import REL_FLOOR, trusted_points  # noqa: F401
+from .policy import REL_FLOOR, same_grading, trusted_points  # noqa: F401
 from .report import (ModelStatus, min_detectable_change, noise_floor,
                      pooled_noise_floor, results_md)
 
@@ -85,7 +85,9 @@ def statuses_from_series(series: Dict[str, List[dict]],
         g = last.get("graded")
         graded = int(g) if g else None
         when = (last.get("t") or "")[:10] or None
-        if len(pts) < 2:
+        # A new grading revision starts a new baseline: the previous point was
+        # scored by different rules, so the difference would measure the grader.
+        if len(pts) < 2 or not same_grading(pts[-2], last):
             out.append(ModelStatus(m["id"], label, last["acc"], None, "baseline",
                                    when, graded, **seen))
             continue

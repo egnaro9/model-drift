@@ -42,3 +42,14 @@ def trusted_points(pts):
     """
     return [p for p in pts
             if p.get("reliability") is None or p["reliability"] >= REL_FLOOR]
+
+
+def same_grading(a, b):
+    """Whether two board points were graded under the same rules.
+
+    Each point records the grader_hash it was graded under (points written before
+    that field existed carry none, and agree only with each other). A delta or a
+    task flip between two different grading revisions measures the grader change,
+    not the model, so callers never compare across one.
+    """
+    return a.get("grader_hash") == b.get("grader_hash")

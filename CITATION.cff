@@ -2,8 +2,8 @@ cff-version: 1.2.0
 title: "model-drift: a public LLM regression tracker with a published detection floor"
 message: >-
   If you use this software, please cite it using the metadata from this file.
-  Cite the archived release rather than the repository: a result belongs to the
-  exact code that produced it, not to whatever main happens to hold later.
+  Cite the exact commit you used (there are no tagged releases yet): a result
+  belongs to the exact code that produced it, not to whatever main holds later.
 type: software
 authors:
   - given-names: Erik

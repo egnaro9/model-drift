@@ -34,11 +34,13 @@ frozen suite ──►  live model APIs  ──►  deterministic grader  ──
 
 ## Why it's trustworthy
 
-- **The grader is not a model.** Every one of the 35 tasks is graded mechanically. Exact match, substring, regex, or a numeric compare. If the judge were an LLM you couldn't tell a real regression from the judge having a bad day; here a score change means the *model* moved. ([`suite.py`](modeldrift/suite.py))
+- **The grader is not a model.** Every one of the 35 tasks is graded mechanically: exact match, whole-word match, regex, or a numeric compare that requires exactly one number in the reply, so a hedge like "30 or 45" scores wrong. If the judge were an LLM you couldn't tell a real regression from the judge having a bad day; here a score change means the *model* moved. ([`suite.py`](modeldrift/suite.py))
 - **Hard enough that flagships have headroom.** Some tasks are deliberate failure modes for strong models, counting letters in "strawberry", numeric-vs-lexical sorting, 9.9 vs 9.11, so a top model's line can actually move instead of flatlining at 100%.
 - **The suite is frozen and versioned.** A drift chart only means something if the questions never change under it. `SUITE_VERSION` is stamped on every run, and [`suite_hash()`](modeldrift/suite.py) fingerprints the exact questions so a silent edit is detectable.
-- **Deterministic where the model allows it.** Every task has a single indisputable answer, so a drop is a real drop, not grader noise. Temperature is pinned to `0` on models that accept it; flagships that reject the param (Opus 4.8, GPT-5) run at their default. Set per-model in [`models.json`](modeldrift/models.json).
+- **Deterministic where the model allows it.** Every task has a single indisputable answer, so a drop is a real drop, not grader noise. Temperature is pinned to `0` on models that accept it; the nine models that reject the param (listed under "Add a model") run at their provider default, which is why the probe runs three times and publishes its spread. Set per-model in [`models.json`](modeldrift/models.json).
 - **Per-capability breakdown.** Not just "it dropped" but *which kind* dropped. Instruction-following, factual recall, arithmetic, reasoning, counting, string manipulation, formatting, extraction, refusal calibration. Because that's the useful part.
+- **Grading changes are visible, never silent.** Every grading rule and its source are fingerprinted (`grader_hash()` in [`suite.py`](modeldrift/suite.py)), the value is pinned in [`suite.lock.json`](modeldrift/suite.lock.json) and checked by the tests, and every board point records the fingerprint it was scored under. No delta, alert or task flip is ever computed across two grading revisions: the first point under new rules is a new baseline.
+- **History is kept.** The board keeps every point it records; nothing is trimmed. Points trimmed by older versions of the runner (which kept the newest 104 per model) remain in this repository's git history. The file grows by roughly 5 MB a year at the current cadence. The runner refuses to overwrite a board it cannot parse and writes it atomically, so a crash mid-write leaves the previous board intact.
 - **It's all here.** The suite, the graders, and the runner are open and auditable; the numbers are reproducible.
 
 **Wrong is not the same as absent.** A call that never returned an answer, a rate limit, a timeout, an outage, is *absent*, not *wrong*; scoring it `0` reports the provider's bad morning as the model getting dumber (see [the field note](docs/a-rate-limit-not-a-regression.md)). Telling the two apart is the **Reliability** metric's whole job. So the dashboard **drops a run's accuracy point when its reliability falls below 50%** while the Reliability line keeps it. That exclusion is keyed on *aggregate reliability*, never on "a call failed". A [deliberate design rule](docs/a-rate-limit-not-a-regression.md#design-note-not-a-blanket-drop-on-failure), because a blanket drop-on-failure would inflate accuracy on exactly the hardest tasks.
@@ -68,15 +70,15 @@ python -m modeldrift.run
 
 ## One run is a sample, not a measurement
 
-Three runs of this identical frozen suite, half an hour apart, moved **Claude Sonnet 5 by 9 points** and **Fable 5 by 6**, while **11 of 16 models did not move at all**. Same questions, same deterministic grader, same day. **Nine of the models reject a `temperature` parameter outright** and the probe omits it for them, so they cannot be pinned to 0 at all; that set includes both models that moved. The other eight are sent `temperature: 0` and are still subject to whatever spread the provider has above that. That spread is the floor under any drift signal, and a board that alerts on a single run alerts on sampling noise.
+Three runs of this identical frozen suite, half an hour apart, moved **Claude Sonnet 5 by three questions (8.5 points)** and **Fable 5 by two (5.7)**, while **11 of the 16 models then tracked did not move at all**. Same questions, same deterministic grader, same day. **Nine of the models reject a `temperature` parameter outright** and the probe omits it for them, so they cannot be pinned to 0 at all; that set includes both models that moved. The other eight are sent `temperature: 0` and are still subject to whatever spread the provider has above that. That spread is the floor under any drift signal, and a board that alerts on a single run alerts on sampling noise.
 
 So each model is probed **three times per night and the median is recorded**. A number only moves when two of three runs agree, which is exactly the "is this a fluke?" question. A real regression shows up in most runs and survives; one odd run doesn't.
 
 The **spread is stored alongside it** (`runs`, `acc_spread` on every point) rather than smoothed away. An aggregate that hides its own variance is a worse lie than a noisy chart. If a model is erratic, that *is* the finding.
 
 ```
-Claude Sonnet 5    77 → 83 → 86     recorded: 83, spread 9
-GPT-5             100 → 100 → 100   recorded: 100, spread 0
+Claude Sonnet 5    77.1 → 82.8 → 85.7   recorded: 82.8, spread 8.5
+GPT-5             100 → 100 → 100      recorded: 100, spread 0
 ```
 
 Cost: 35 tasks × 17 models × 3 runs is ~1,800 calls a night, still cents.
@@ -122,7 +124,7 @@ What it refuses to do, because each one is a way this kind of tool lies:
 | **Round a percentage up** | 99.6% shown as "100%" is a perfect score a model didn't get, in the figure a reader checks hardest. Truncation can only understate. |
 | **Date the prose by a file write** | `drift_board.json`'s `updated` is stamped on *every* write, including a mock-only CI run. The date comes from the newest real measurement. |
 | **Let a throttled model win a superlative** | A partial provider failure still records a point, with a depressed score and a latency measured over whatever calls got through. Those rows stay on the chart but out of the comparisons. And the paragraph says how many were left out before it compares anything. |
-| **Generalise past its own predicate** | A cheap tier beating *its own lab's* flagship says nothing about cheap tiers generally. On this board, Meta's and OpenAI's cost plenty. |
+| **Generalise past its own predicate** | A cheap tier beating *its own lab's* flagship says nothing about cheap tiers generally. On this board, other labs' cheaper tiers cost plenty, and the claim only fires when every cheaper tier in the lab matches or beats its flagship. |
 
 The tests are mostly **mutation tests**: change a number, assert the prose changed to match. A test that only checks today's output passes forever while the generator quietly stops tracking reality. Every guard was verified by reintroducing the bug and watching it go red. Which is how the first version of the pairing test was caught being decorative: it compared *sets* of percentages rather than which model each was attached to, so it stayed green against the exact bug it was written for.
 
