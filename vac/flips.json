@@ -9,6 +9,12 @@
   },
   {
    "flips": 1,
+   "latest": "broke on 2026-12-04",
+   "model": "anthropic:claude-sonnet-5",
+   "task": "nth-word"
+  },
+  {
+   "flips": 1,
    "latest": "recovered on 2026-07-26",
    "model": "google:gemini-3.5-flash",
    "task": "logic-syllogism"
@@ -1017,14 +1023,15 @@
    "task": "float-subtract"
   },
   {
-   "day": "2026-08-22",
-   "n_providers": 3,
+   "day": "2026-12-04",
+   "n_providers": 4,
    "providers": [
     "anthropic",
-    "openai",
-    "xai"
+    "google",
+    "groq",
+    "openai"
    ],
-   "task": "fact-element"
+   "task": "float-subtract"
   },
   {
    "day": "2026-08-23",
@@ -2765,6 +2772,36 @@
     "openai"
    ],
    "task": "logic-syllogism"
+  },
+  {
+   "day": "2026-12-04",
+   "n_providers": 3,
+   "providers": [
+    "anthropic",
+    "openai",
+    "xai"
+   ],
+   "task": "fact-element"
+  },
+  {
+   "day": "2026-12-04",
+   "n_providers": 3,
+   "providers": [
+    "anthropic",
+    "google",
+    "openai"
+   ],
+   "task": "logic-syllogism"
+  },
+  {
+   "day": "2026-12-04",
+   "n_providers": 3,
+   "providers": [
+    "anthropic",
+    "openai",
+    "xai"
+   ],
+   "task": "nth-word"
   }
  ],
  "repeat_offenders": [
@@ -2776,7 +2813,7 @@
   },
   {
    "flips": 51,
-   "latest": "broke on 2026-12-03",
+   "latest": "recovered on 2026-12-04",
    "model": "xai:grok-4.3",
    "task": "days-feb-2024"
   },
@@ -2794,24 +2831,24 @@
   },
   {
    "flips": 46,
-   "latest": "broke on 2026-11-30",
+   "latest": "recovered on 2026-12-04",
    "model": "anthropic:claude-sonnet-5",
    "task": "count-s-mississippi"
   },
   {
-   "flips": 45,
-   "latest": "recovered on 2026-12-03",
+   "flips": 46,
+   "latest": "broke on 2026-12-04",
    "model": "xai:grok-4.3",
    "task": "count-r"
   },
   {
-   "flips": 44,
+   "flips": 43,
    "latest": "recovered on 2026-11-29",
    "model": "xai:grok-4.3",
    "task": "constraint-no-e"
   },
   {
-   "flips": 43,
+   "flips": 42,
    "latest": "recovered on 2026-11-24",
    "model": "xai:grok-4-fast",
    "task": "logic-syllogism"
@@ -2823,8 +2860,8 @@
    "task": "float-subtract"
   },
   {
-   "flips": 37,
-   "latest": "recovered on 2026-12-02",
+   "flips": 38,
+   "latest": "broke on 2026-12-04",
    "model": "groq:gpt-oss-120b",
    "task": "needle-extract"
   },
@@ -2835,14 +2872,14 @@
    "task": "fact-planet"
   },
   {
-   "flips": 34,
-   "latest": "recovered on 2026-11-17",
+   "flips": 35,
+   "latest": "broke on 2026-12-04",
    "model": "xai:grok-4.3",
    "task": "count-s-mississippi"
   },
   {
-   "flips": 31,
-   "latest": "recovered on 2026-12-03",
+   "flips": 32,
+   "latest": "broke on 2026-12-04",
    "model": "xai:grok-4.5",
    "task": "fact-element"
   },
@@ -2853,7 +2890,7 @@
    "task": "fact-planet"
   },
   {
-   "flips": 29,
+   "flips": 28,
    "latest": "broke on 2026-11-20",
    "model": "anthropic:claude-fable-5",
    "task": "nth-char"
@@ -2871,12 +2908,6 @@
    "task": "nth-char"
   },
   {
-   "flips": 15,
-   "latest": "recovered on 2026-11-10",
-   "model": "xai:grok-4.3",
-   "task": "fmt-list"
-  },
-  {
    "flips": 14,
    "latest": "recovered on 2026-11-25",
    "model": "anthropic:claude-sonnet-5",
@@ -2890,21 +2921,27 @@
   },
   {
    "flips": 14,
+   "latest": "recovered on 2026-12-04",
+   "model": "xai:grok-4-fast",
+   "task": "sort-magnitude"
+  },
+  {
+   "flips": 14,
    "latest": "recovered on 2026-11-22",
    "model": "xai:grok-4.3",
    "task": "fact-planet"
+  },
+  {
+   "flips": 14,
+   "latest": "recovered on 2026-11-10",
+   "model": "xai:grok-4.3",
+   "task": "fmt-list"
   },
   {
    "flips": 13,
    "latest": "recovered on 2026-10-30",
    "model": "groq:gpt-oss-20b",
    "task": "compare-decimals"
-  },
-  {
-   "flips": 13,
-   "latest": "broke on 2026-12-02",
-   "model": "xai:grok-4-fast",
-   "task": "sort-magnitude"
   },
   {
    "flips": 12,
@@ -2914,7 +2951,7 @@
   },
   {
    "flips": 10,
-   "latest": "recovered on 2026-10-23",
+   "latest": "broke on 2026-12-04",
    "model": "anthropic:claude-sonnet-5",
    "task": "fact-capital"
   },
@@ -2931,8 +2968,8 @@
    "task": "multi-step-math"
   },
   {
-   "flips": 8,
-   "latest": "recovered on 2026-11-16",
+   "flips": 9,
+   "latest": "broke on 2026-12-04",
    "model": "anthropic:claude-opus-4-8",
    "task": "fact-element"
   },
@@ -2973,8 +3010,8 @@
    "task": "logic-syllogism"
   },
   {
-   "flips": 5,
-   "latest": "broke on 2026-12-03",
+   "flips": 6,
+   "latest": "recovered on 2026-12-04",
    "model": "xai:grok-4.5",
    "task": "if-json"
   },
@@ -3010,15 +3047,21 @@
   },
   {
    "flips": 4,
+   "latest": "recovered on 2026-12-04",
+   "model": "xai:grok-4.5",
+   "task": "fmt-uppercase"
+  },
+  {
+   "flips": 4,
    "latest": "recovered on 2026-09-04",
    "model": "xai:grok-4.5",
    "task": "if-no-preamble"
   },
   {
    "flips": 3,
-   "latest": "broke on 2026-12-02",
+   "latest": "broke on 2026-12-04",
    "model": "xai:grok-4.5",
-   "task": "fmt-uppercase"
+   "task": "fmt-repeat-join"
   },
   {
    "flips": 2,
@@ -3199,12 +3242,6 @@
    "latest": "recovered on 2026-09-04",
    "model": "xai:grok-4.5",
    "task": "fact-capital"
-  },
-  {
-   "flips": 2,
-   "latest": "recovered on 2026-12-03",
-   "model": "xai:grok-4.5",
-   "task": "fmt-repeat-join"
   },
   {
    "flips": 2,
