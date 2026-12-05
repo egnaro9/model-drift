@@ -31,8 +31,8 @@ def test_the_same_one_item_move_flags_the_same_whatever_its_rounding():
 
 
 def _pt(t, acc, rel=1.0):
-    return {"t": t, "acc": acc, "reliability": rel, "graded": 35, "acc_spread": 0.0,
-            "runs": 3, "fails": [], "grader_hash": "g"}
+    return {"t": t, "acc": acc, "reliability": rel, "graded": 35, "acc_spread": 0.0, "latency_ms": 100,
+            "runs": 3, "fails": [], "grader_hash": "0123456789ab"}
 
 
 def test_a_regression_alerts_once_not_every_day_after(tmp_path, monkeypatch):
@@ -49,6 +49,7 @@ def test_a_regression_alerts_once_not_every_day_after(tmp_path, monkeypatch):
         gh = tmp_path / "gh_out"
         gh.write_text("")
         monkeypatch.setenv("GITHUB_OUTPUT", str(gh))
-        R.main(["--metrics", str(board), "--results", str(tmp_path / "R.md")])
+        R.main(["--metrics", str(board), "--results", str(tmp_path / "R.md"),
+                "--standings", str(tmp_path / "s.json"), "--run-stamp", series[-1]["t"]])
         out.append(gh.read_text().strip())
     assert out == ["regressed=true", "regressed=false", "regressed=false"]

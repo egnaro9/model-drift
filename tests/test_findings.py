@@ -170,14 +170,25 @@ def test_an_unreadable_open_draft_ledger_is_reported_not_trusted(tmp_path):
     assert unseen(found, str(tmp_path / "seen.json"), keys) == found
 
 
-def test_the_ledger_survives_a_corrupt_file(tmp_path):
-    ledger = tmp_path / "seen.json"
-    ledger.write_text("{not json", encoding="utf-8")
+def test_a_corrupt_ledger_is_refused_and_left_untouched(tmp_path):
+    """Reading a corrupt ledger as empty re-drafts every finding ever drafted, and
+    writing it back erased the record. It is refused, byte for byte unchanged."""
+    import pytest
+    from modeldrift.findings import LedgerCorrupt
     s = _status("openai:x", "X", 0.80, -0.10, "regressed")
     found = regressions_and_recoveries([s])
-    assert unseen(found, str(ledger)) == found
-    record(found, str(ledger))
-    assert json.loads(ledger.read_text())
+    for bad in ("{not json", '{"a": 1}', "[1, 2]"):
+        ledger = tmp_path / "seen.json"
+        ledger.write_text(bad, encoding="utf-8")
+        with pytest.raises(LedgerCorrupt):
+            unseen(found, str(ledger))
+        with pytest.raises(LedgerCorrupt):
+            record(found, str(ledger))
+        assert ledger.read_text() == bad
+    missing = tmp_path / "none.json"
+    assert unseen(found, str(missing)) == found
+    record(found, str(missing))
+    assert json.loads(missing.read_text())
 
 
 # ── silence is not stability ──────────────────────────────────────────────
@@ -208,7 +219,7 @@ def test_the_draft_is_marked_draft_and_points_at_erikhill_dev():
     f = regressions_and_recoveries([_status("openai:x", "X", 0.8, -0.1, "regressed")])[0]
     body = render(f, [], "2026-09-22", "2026-07-v3")
     assert "status: draft" in body
-    assert "destination: https://erikhill.dev/notes/2026-09-22-" in body
+    assert 'destination: "https://erikhill.dev/notes/2026-09-22-' in body
 
 
 def test_every_evidence_row_is_rendered():

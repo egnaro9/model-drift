@@ -18,7 +18,7 @@ def test_the_claim_fires_when_every_cheap_tier_wins_and_says_every():
     rows = [_row("o:5", "GPT-5", "flagship", 0.97), _row("o:5m", "GPT-5 mini", "mini", 1.0),
             _row("o:5n", "GPT-5 nano", "nano", 0.98)]
     c = claim_cheap_matches_flagship(rows)
-    assert c and "every cheaper tier" in c and "beat its own flagship" in c
+    assert c and "every cheaper tier" in c and "every cheaper tier beats its own flagship" in c
 
 
 def test_a_single_cheap_tier_gets_a_singular_verb():

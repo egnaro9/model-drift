@@ -63,7 +63,12 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: pip install -e ".[dev]"
+      # The dashboard agreement test runs the page's own script under node
+      # (preinstalled on the runner). Locally it skips without node; here a
+      # missing node is a failure, not a skip.
       - run: pytest -q
+        env:
+          MD_REQUIRE_NODE: "1"
       # `shell: bash` is `bash --noprofile --norc -eo pipefail {0}`. The default
       # Linux shell is `bash -e {0}` with NO pipefail, where a pipeline's status is
       # grep's alone, so a run that crashed after printing the mock line passed.
@@ -147,4 +152,18 @@ jobs:
               sys.exit("RESULTS.md no longer re-renders from dashboard/drift_board.json "
                        "— the board's two stores (eval-history and the committed "
                        "rows) have diverged; diagnose which one is lying")
+          EOF
+      - name: The committed dashboard standings re-render from the committed rows at HEAD
+        run: |
+          python3 - <<'EOF'
+          import json, pathlib, sys
+          sys.path.insert(0, ".")
+          from modeldrift.board import statuses_from_series
+          from modeldrift.report import board_newest_t, standings_json
+          series = json.loads(pathlib.Path("dashboard/drift_board.json").read_text())["series"]
+          registry = json.loads(pathlib.Path("modeldrift/models.json").read_text())
+          want = standings_json(statuses_from_series(series, registry), board_newest_t(series))
+          if pathlib.Path("dashboard/standings.json").read_text() != want:
+              sys.exit("dashboard/standings.json does not re-render from dashboard/drift_board.json; "
+                       "run python -m modeldrift.rederive")
           EOF

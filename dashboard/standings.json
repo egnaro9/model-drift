@@ -1,0 +1,205 @@
+{
+ "suite_version": "2026-07-v3",
+ "source": "dashboard/drift_board.json",
+ "board_t": "2026-12-04T17:50:02Z",
+ "rows": [
+  {
+   "id": "mock:stable",
+   "label": "Mock (stable)",
+   "when": "2026-12-04",
+   "acc": 1.0,
+   "acc_text": "100.0%",
+   "delta": 0.0,
+   "delta_text": "+0.0 pts",
+   "verdict": "unchanged",
+   "floor_text": "±2.8"
+  },
+  {
+   "id": "openai:gpt-5",
+   "label": "GPT-5",
+   "when": "2026-12-04",
+   "acc": 1.0,
+   "acc_text": "100.0%",
+   "delta": 0.0,
+   "delta_text": "+0.0 pts",
+   "verdict": "unchanged",
+   "floor_text": "±2.8"
+  },
+  {
+   "id": "openai:gpt-5-mini",
+   "label": "GPT-5 mini",
+   "when": "2026-12-04",
+   "acc": 1.0,
+   "acc_text": "100.0%",
+   "delta": 0.0,
+   "delta_text": "+0.0 pts",
+   "verdict": "unchanged",
+   "floor_text": "±2.8"
+  },
+  {
+   "id": "openai:gpt-4o-mini",
+   "label": "GPT-4o mini",
+   "when": "2026-12-04",
+   "acc": 0.8,
+   "acc_text": "80.0%",
+   "delta": 0.0,
+   "delta_text": "+0.0 pts",
+   "verdict": "unchanged",
+   "floor_text": "±2.8"
+  },
+  {
+   "id": "openai:gpt-5-nano",
+   "label": "GPT-5 nano",
+   "when": "2026-12-04",
+   "acc": 1.0,
+   "acc_text": "100.0%",
+   "delta": 0.0,
+   "delta_text": "+0.0 pts",
+   "verdict": "unchanged",
+   "floor_text": "±2.8"
+  },
+  {
+   "id": "anthropic:claude-fable-5",
+   "label": "Claude Fable 5",
+   "when": "2026-12-04",
+   "acc": 0.9429,
+   "acc_text": "94.2%",
+   "delta": 0.0,
+   "delta_text": "+0.0 pts",
+   "verdict": "unchanged",
+   "floor_text": "±2.8"
+  },
+  {
+   "id": "anthropic:claude-opus-4-8",
+   "label": "Claude Opus 4.8",
+   "when": "2026-12-04",
+   "acc": 0.8857,
+   "acc_text": "88.5%",
+   "delta": -0.0286,
+   "delta_text": "-2.8 pts",
+   "verdict": "within noise",
+   "floor_text": "±2.8"
+  },
+  {
+   "id": "anthropic:claude-sonnet-5",
+   "label": "Claude Sonnet 5",
+   "when": "2026-12-04",
+   "acc": 0.8286,
+   "acc_text": "82.8%",
+   "delta": -0.0285,
+   "delta_text": "-2.8 pts",
+   "verdict": "within noise",
+   "floor_text": "±2.8"
+  },
+  {
+   "id": "anthropic:claude-haiku-4-5",
+   "label": "Claude Haiku 4.5",
+   "when": "2026-12-04",
+   "acc": 0.8571,
+   "acc_text": "85.7%",
+   "delta": 0.0,
+   "delta_text": "+0.0 pts",
+   "verdict": "unchanged",
+   "floor_text": "±2.8"
+  },
+  {
+   "id": "google:gemini-3.1-pro",
+   "label": "Gemini 3.1 Pro",
+   "when": "2026-12-04",
+   "acc": 0.9714,
+   "acc_text": "97.1%",
+   "delta": 0.0,
+   "delta_text": "+0.0 pts",
+   "verdict": "unchanged",
+   "floor_text": "±2.8"
+  },
+  {
+   "id": "google:gemini-3.5-flash",
+   "label": "Gemini 3.5 Flash",
+   "when": "2026-12-04",
+   "acc": 1.0,
+   "acc_text": "100.0%",
+   "delta": 0.0,
+   "delta_text": "+0.0 pts",
+   "verdict": "unchanged",
+   "floor_text": "±2.8"
+  },
+  {
+   "id": "google:gemini-3.1-flash-lite",
+   "label": "Gemini 3.1 Flash-Lite",
+   "when": "2026-12-04",
+   "acc": 0.9429,
+   "acc_text": "94.2%",
+   "delta": 0.0,
+   "delta_text": "+0.0 pts",
+   "verdict": "unchanged",
+   "floor_text": "±2.8"
+  },
+  {
+   "id": "xai:grok-4.5",
+   "label": "Grok 4.5",
+   "when": "2026-12-04",
+   "acc": 0.9429,
+   "acc_text": "94.2%",
+   "delta": 0.0,
+   "delta_text": "+0.0 pts",
+   "verdict": "unchanged",
+   "floor_text": "±2.8"
+  },
+  {
+   "id": "xai:grok-4.3",
+   "label": "Grok 4.3",
+   "when": "2026-12-04",
+   "acc": 0.9429,
+   "acc_text": "94.2%",
+   "delta": -0.0285,
+   "delta_text": "-2.8 pts",
+   "verdict": "within noise",
+   "floor_text": "±2.8"
+  },
+  {
+   "id": "xai:grok-4-fast",
+   "label": "Grok 4 Fast",
+   "when": "2026-12-04",
+   "acc": 0.9429,
+   "acc_text": "94.2%",
+   "delta": 0.0286,
+   "delta_text": "+2.8 pts",
+   "verdict": "within noise",
+   "floor_text": "±2.8"
+  },
+  {
+   "id": "groq:gpt-oss-120b",
+   "label": "GPT-OSS 120B",
+   "when": "2026-12-04",
+   "acc": 0.9714,
+   "acc_text": "97.1%",
+   "delta": -0.0286,
+   "delta_text": "-2.8 pts",
+   "verdict": "within noise",
+   "floor_text": "±2.8"
+  },
+  {
+   "id": "groq:gpt-oss-20b",
+   "label": "GPT-OSS 20B",
+   "when": "2026-12-04",
+   "acc": 1.0,
+   "acc_text": "100.0%",
+   "delta": 0.0,
+   "delta_text": "+0.0 pts",
+   "verdict": "unchanged",
+   "floor_text": "±2.8"
+  },
+  {
+   "id": "groq:qwen3.8-27b",
+   "label": "Qwen3.8 27B",
+   "when": "2026-12-04",
+   "acc": 0.9429,
+   "acc_text": "94.2%",
+   "delta": 0.0,
+   "delta_text": "+0.0 pts",
+   "verdict": "unchanged",
+   "floor_text": "±2.8"
+  }
+ ]
+}

@@ -29,7 +29,15 @@ def parse_front_matter(text: str) -> Dict[str, str]:
         if ":" not in line:
             continue
         key, _, value = line.partition(":")
-        out[key.strip()] = value.strip().strip('"')
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] == '"':
+            # draft.py writes values as JSON strings (valid YAML double-quoted
+            # scalars); decode the escapes rather than keep them.
+            try:
+                value = json.loads(value)
+            except ValueError:
+                value = value[1:-1]
+        out[key.strip()] = str(value)
     return out
 
 

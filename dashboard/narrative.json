@@ -1,11 +1,11 @@
 {
  "sentences": [
-  "<strong>xAI: every cheaper tier match its own flagship</strong> (Grok 4 Fast at 94% and Grok 4.3 at 94%, against Grok 4.5 at 94%), so within that lab, on this suite, paying more buys no accuracy.",
+  "<strong>xAI: every cheaper tier matches its own flagship</strong> (Grok 4 Fast at 94% and Grok 4.3 at 94%, against Grok 4.5 at 94%), so within that lab, on this suite, paying more buys no accuracy.",
   "<strong>Grok 4.3 answers with 5.3x the characters of the tersest model</strong>, at 94%.",
   "<strong>Claude Haiku 4.5 leads on speed</strong> at 437 ms and 85% accuracy."
  ],
- "html": "A frozen, deterministically-graded suite against <strong>17 models across 5 labs</strong>. <strong>xAI: every cheaper tier match its own flagship</strong> (Grok 4 Fast at 94% and Grok 4.3 at 94%, against Grok 4.5 at 94%), so within that lab, on this suite, paying more buys no accuracy. <strong>Grok 4.3 answers with 5.3x the characters of the tersest model</strong>, at 94%. <strong>Claude Haiku 4.5 leads on speed</strong> at 437 ms and 85% accuracy. <em>Generated from the run of 4 Dec 2026 \u2014 this paragraph is rebuilt from the board's own numbers, never hand-written.</em>",
- "text": "A frozen, deterministically-graded suite against 17 models across 5 labs. xAI: every cheaper tier match its own flagship (Grok 4 Fast at 94% and Grok 4.3 at 94%, against Grok 4.5 at 94%), so within that lab, on this suite, paying more buys no accuracy. Grok 4.3 answers with 5.3x the characters of the tersest model, at 94%. Claude Haiku 4.5 leads on speed at 437 ms and 85% accuracy. Generated from the run of 4 Dec 2026 \u2014 this paragraph is rebuilt from the board's own numbers, never hand-written.",
+ "html": "A frozen, deterministically-graded suite against <strong>17 models across 5 labs</strong>. <strong>xAI: every cheaper tier matches its own flagship</strong> (Grok 4 Fast at 94% and Grok 4.3 at 94%, against Grok 4.5 at 94%), so within that lab, on this suite, paying more buys no accuracy. <strong>Grok 4.3 answers with 5.3x the characters of the tersest model</strong>, at 94%. <strong>Claude Haiku 4.5 leads on speed</strong> at 437 ms and 85% accuracy. <em>Generated from the run of 4 Dec 2026. This paragraph is rebuilt from the board's own numbers, never hand-written.</em>",
+ "text": "A frozen, deterministically-graded suite against 17 models across 5 labs. xAI: every cheaper tier matches its own flagship (Grok 4 Fast at 94% and Grok 4.3 at 94%, against Grok 4.5 at 94%), so within that lab, on this suite, paying more buys no accuracy. Grok 4.3 answers with 5.3x the characters of the tersest model, at 94%. Claude Haiku 4.5 leads on speed at 437 ms and 85% accuracy. Generated from the run of 4 Dec 2026. This paragraph is rebuilt from the board's own numbers, never hand-written.",
  "models": 19,
  "clean": 17,
  "updated": "2026-12-04T17:50:02Z",

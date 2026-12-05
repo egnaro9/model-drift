@@ -10,21 +10,21 @@ Percentages are truncated to one decimal, never rounded up. A move that does not
 
 | Model | Accuracy | Δ vs previous | Min detectable | Status |
 | --- | --- | --- | --- | --- |
-| Mock (stable) | 100.0% | +0.0 pts | ±2.9 | ⚪ unchanged |
-| GPT-5 | 100.0% | +0.0 pts | ±2.9 | ⚪ unchanged |
-| GPT-5 mini | 100.0% | +0.0 pts | ±2.9 | ⚪ unchanged |
-| GPT-4o mini | 80.0% | +0.0 pts | ±2.9 | ⚪ unchanged |
-| GPT-5 nano | 100.0% | +0.0 pts | ±2.9 | ⚪ unchanged |
-| Claude Fable 5 | 94.2% | +0.0 pts | ±2.9 | ⚪ unchanged |
-| Claude Opus 4.8 | 88.5% | -2.8 pts | ±2.9 | ⚪ within noise |
-| Claude Sonnet 5 | 82.8% | -2.8 pts | ±2.9 | ⚪ within noise |
-| Claude Haiku 4.5 | 85.7% | +0.0 pts | ±2.9 | ⚪ unchanged |
-| Gemini 3.1 Pro | 97.1% | +0.0 pts | ±2.9 | ⚪ unchanged |
-| Gemini 3.5 Flash | 100.0% | +0.0 pts | ±2.9 | ⚪ unchanged |
-| Gemini 3.1 Flash-Lite | 94.2% | +0.0 pts | ±2.9 | ⚪ unchanged |
-| Grok 4.5 | 94.2% | +0.0 pts | ±2.9 | ⚪ unchanged |
-| Grok 4.3 | 94.2% | -2.8 pts | ±2.9 | ⚪ within noise |
-| Grok 4 Fast | 94.2% | +2.8 pts | ±2.9 | ⚪ within noise |
-| GPT-OSS 120B | 97.1% | -2.8 pts | ±2.9 | ⚪ within noise |
-| GPT-OSS 20B | 100.0% | +0.0 pts | ±2.9 | ⚪ unchanged |
-| Qwen3.8 27B | 94.2% | +0.0 pts | ±2.9 | ⚪ unchanged |
+| Mock (stable) | 100.0% | +0.0 pts | ±2.8 | ⚪ unchanged |
+| GPT-5 | 100.0% | +0.0 pts | ±2.8 | ⚪ unchanged |
+| GPT-5 mini | 100.0% | +0.0 pts | ±2.8 | ⚪ unchanged |
+| GPT-4o mini | 80.0% | +0.0 pts | ±2.8 | ⚪ unchanged |
+| GPT-5 nano | 100.0% | +0.0 pts | ±2.8 | ⚪ unchanged |
+| Claude Fable 5 | 94.2% | +0.0 pts | ±2.8 | ⚪ unchanged |
+| Claude Opus 4.8 | 88.5% | -2.8 pts | ±2.8 | ⚪ within noise |
+| Claude Sonnet 5 | 82.8% | -2.8 pts | ±2.8 | ⚪ within noise |
+| Claude Haiku 4.5 | 85.7% | +0.0 pts | ±2.8 | ⚪ unchanged |
+| Gemini 3.1 Pro | 97.1% | +0.0 pts | ±2.8 | ⚪ unchanged |
+| Gemini 3.5 Flash | 100.0% | +0.0 pts | ±2.8 | ⚪ unchanged |
+| Gemini 3.1 Flash-Lite | 94.2% | +0.0 pts | ±2.8 | ⚪ unchanged |
+| Grok 4.5 | 94.2% | +0.0 pts | ±2.8 | ⚪ unchanged |
+| Grok 4.3 | 94.2% | -2.8 pts | ±2.8 | ⚪ within noise |
+| Grok 4 Fast | 94.2% | +2.8 pts | ±2.8 | ⚪ within noise |
+| GPT-OSS 120B | 97.1% | -2.8 pts | ±2.8 | ⚪ within noise |
+| GPT-OSS 20B | 100.0% | +0.0 pts | ±2.8 | ⚪ unchanged |
+| Qwen3.8 27B | 94.2% | +0.0 pts | ±2.8 | ⚪ unchanged |

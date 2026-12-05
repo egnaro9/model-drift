@@ -152,13 +152,72 @@ def coherence(metrics: dict, suite_version: str, suite_hash: str,
     old series would mix two different question sets under one line on the
     chart; the stamp check is what makes that loud instead of silent.
     """
+    import re as _re
+    from datetime import datetime, timedelta, timezone
     ids, n = set(task_ids), len(task_ids)
     bad: List[str] = []
-    for mid, pts in (metrics.get("series") or {}).items():
+    if not isinstance(metrics, dict):
+        return [f"board is {type(metrics).__name__}, expected an object"]
+    series = metrics.get("series") or {}
+    if not isinstance(series, dict):
+        return [f"series is {type(series).__name__}, expected an object"]
+    horizon = (datetime.now(timezone.utc) + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    for mid, pts in series.items():
+        if not isinstance(pts, list):
+            bad.append(f"{mid}: series is {type(pts).__name__}, expected a list")
+            continue
         prev_t = ""
         for i, p in enumerate(pts):
             w = f"{mid}[{i}]"
-            t = p.get("t") or ""
+            if not isinstance(p, dict):
+                bad.append(f"{w}: point is {type(p).__name__}, expected an object")
+                continue
+            # TYPES FIRST. Every check below assumes them, and a point that fails
+            # one is reported here instead of raising a TypeError further down.
+            t = p.get("t")
+            if not isinstance(t, str) or not _re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", t):
+                bad.append(f"{w}: t {t!r} is not a UTC timestamp YYYY-MM-DDTHH:MM:SSZ")
+                continue
+            try:
+                datetime.strptime(t, "%Y-%m-%dT%H:%M:%SZ")
+            except ValueError:
+                bad.append(f"{w}: t {t!r} is not a real date and time")
+                continue
+            if t > horizon:
+                bad.append(f"{w}: t {t!r} is in the future")
+            for k in ("runs", "qualified_runs"):
+                v = p.get(k)
+                if v is not None and (isinstance(v, bool) or not isinstance(v, int)):
+                    bad.append(f"{w}: {k} {v!r} is not an integer")
+            if p.get("qualified_runs") is not None and isinstance(p.get("runs"), int) \
+                    and isinstance(p["qualified_runs"], int) and not 0 <= p["qualified_runs"]:
+                bad.append(f"{w}: qualified_runs {p['qualified_runs']!r} < 0")
+            if p.get("acc_spread") is not None and _bad_num(p["acc_spread"], 0, 1):
+                bad.append(f"{w}: acc_spread {p['acc_spread']!r} outside [0,1]")
+            if p.get("out_chars") is not None and _bad_num(p["out_chars"], 0, float("inf")):
+                bad.append(f"{w}: out_chars {p['out_chars']!r} not a number >= 0")
+            bk = p.get("by_kind")
+            if bk is not None and (not isinstance(bk, dict) or any(
+                    not isinstance(k, str) or _bad_num(v, 0, 1) for k, v in bk.items())):
+                bad.append(f"{w}: by_kind is not a map of capability to a rate in [0,1]")
+            for k in ("fails",):
+                v = p.get(k)
+                if v is not None and (not isinstance(v, list) or not all(isinstance(x, str) for x in v)):
+                    bad.append(f"{w}: {k} is not a list of task ids")
+            fr = p.get("fails_runs")
+            if fr is not None and (not isinstance(fr, list) or not all(
+                    isinstance(s, list) and all(isinstance(x, str) for x in s) for s in fr)):
+                bad.append(f"{w}: fails_runs is not a list of lists of task ids")
+                continue
+            for k in ("suite", "suite_hash", "grader_hash"):
+                v = p.get(k)
+                if v is not None and not isinstance(v, str):
+                    bad.append(f"{w}: {k} {v!r} is not a string")
+            gh = p.get("grader_hash")
+            if isinstance(gh, str) and not _re.fullmatch(r"[0-9a-f]{12}", gh):
+                bad.append(f"{w}: grader_hash {gh!r} is not 12 hex digits")
+            if bad and bad[-1].startswith(w):
+                continue
             if t < prev_t:
                 bad.append(f"{w}: t {t!r} precedes {prev_t!r}")
             prev_t = t

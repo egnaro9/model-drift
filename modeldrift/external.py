@@ -25,7 +25,6 @@ one day publish a malformed finding.
 from __future__ import annotations
 
 import json
-import unicodedata
 import urllib.error
 import urllib.request
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -65,15 +64,19 @@ def _text(value: Any, field_name: str, limit: int = MAX_TEXT) -> str:
         raise RefusedPayload(f"{field_name} is empty")
     if len(v) > limit:
         raise RefusedPayload(f"{field_name} is {len(v)} chars, limit {limit}")
-    # One line of visible text. A newline in a field written to $GITHUB_OUTPUT adds
-    # an attacker-chosen output line (it could set `confirmable` or `count`), and
+    # One line of PRINTABLE ASCII. A newline in a field written to $GITHUB_OUTPUT
+    # adds an attacker-chosen output line (it could set `confirmable` or `count`);
     # control, format and bidi characters (NUL, ESC, zero-width, RLO) hide or
-    # reorder what a reviewer sees. Refused, never stripped: a payload that needs
-    # repairing is a payload that will one day publish something malformed.
+    # reorder what a reviewer sees; and outside ASCII there is no end of invisible
+    # or look-alike characters (variation selectors, Hangul and Braille fillers,
+    # combining joiners, Cyrillic letters that read as Latin). The instruments that
+    # send findings write plain English, so the field is refused, never stripped:
+    # a payload that needs repairing is a payload that will one day publish
+    # something malformed.
     for ch in v:
-        if unicodedata.category(ch)[0] == "C" or unicodedata.category(ch) in ("Zl", "Zp"):
+        if not " " <= ch <= "~":
             raise RefusedPayload(
-                f"{field_name} contains a control or format character U+{ord(ch):04X}")
+                f"{field_name} contains U+{ord(ch):04X}; only printable ASCII is accepted")
     return v
 
 

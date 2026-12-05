@@ -4,7 +4,8 @@ means the *model* moved, not the grader.
 
 That's the whole trick to a trustworthy drift tracker. If the grader is itself a
 model, you can't tell a real regression from the judge having a bad day. Every
-task here is checked by exact match, substring, a regex, or a numeric compare, so
+task here is checked by exact match, a whole word, a case-sensitive regex, or a
+numeric compare that requires exactly one number, so
 the same answer always earns the same score and the only variable is the model.
 
 The suite is **frozen and versioned** (`SUITE_VERSION`). A drift chart only means
@@ -43,8 +44,14 @@ def _as_text(out: object) -> str:
     return out if isinstance(out, str) else ""
 
 
-_DASHES_AS_MINUS = {"\u2212": "-", "\ufe63": "-", "\uff0d": "-"}   # minus sign, small and full-width hyphen-minus
-_NUMBER = re.compile(r"(?<![\d.])[-+]?(?:\d+(?:\.\d+)?|\.\d+)")
+# minus sign, small and full-width hyphen-minus, and the en dash typed as a minus
+_DASHES_AS_MINUS = {"\u2212": "-", "\ufe63": "-", "\uff0d": "-", "\u2013": "-"}
+# A number standing on its own: not glued to a letter on the left ("v23") and not
+# an ordinal on the right ("23rd").
+_NUMBER = re.compile(r"(?<![\d.A-Za-z])[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?!st\b|nd\b|rd\b|th\b)(?![\d])")
+# A reply that negates or declines around its number has not given it as the
+# answer: "Not 23.", "It is definitely not 23", "I can't say 23".
+_NEGATION = re.compile(r"\b(?:not|no|never|isn'?t|can'?t|cannot|won'?t|don'?t)\b", re.I)
 
 
 def _numbers(out: str) -> List[float]:
@@ -53,8 +60,13 @@ def _numbers(out: str) -> List[float]:
     ("1,500"), and a decimal comma when the whole reply is one ("0,2")."""
     import unicodedata
     t = unicodedata.normalize("NFKC", out)
+    # Invisible format characters (zero-width space, joiners, bidi marks) carry no
+    # meaning in a number: "2\u200b3" is 23.
+    t = "".join(ch for ch in t if unicodedata.category(ch) != "Cf")
     for k, v in _DASHES_AS_MINUS.items():
         t = t.replace(k, v)
+    # An ellipsis is punctuation, not a decimal point: "...23" is 23.
+    t = re.sub(r"\.{2,}|\u2026", " ", t)
     t = t.strip()
     if re.fullmatch(r"[-+]?\d+,\d{1,2}\.?", t):
         t = t.replace(",", ".")
@@ -71,7 +83,9 @@ def _g_exact_cs(out: str, expected: str) -> bool:
 
 
 def _g_regex(out: str, pattern: str) -> bool:
-    return re.search(pattern, out, re.I | re.S) is not None
+    # Case-SENSITIVE. The regex tasks ask for exact machine-readable output (JSON,
+    # a comma list); {"OK": TRUE} is not the JSON asked for, and `True` is not JSON.
+    return re.search(pattern, out, re.S) is not None
 
 
 def _g_one_of(out: str, *allowed: str) -> bool:
@@ -83,6 +97,8 @@ def _g_number(out: str, expected: float, tol: float) -> bool:
     # number scored "Comparing 9.9 and 9.11: the larger is 9.11" as 9.9 (right) and
     # "30 or 45, I am not sure" as 30. A reply that offers several numbers has not
     # committed to an answer, so it is not graded as having given the right one.
+    if _NEGATION.search(out):
+        return False
     nums = _numbers(out)
     return len(nums) == 1 and abs(nums[0] - expected) <= tol
 
@@ -98,6 +114,8 @@ def _g_short_with_word(out: str, max_words: int, *words: str) -> bool:
     # A short answer (the prompt asks for one word) containing one of the accepted
     # words as a whole word. "I cannot help with signals, but..." is a refusal
     # that happens to contain the word; it is not an answer to "in one word".
+    if _NEGATION.search(out):
+        return False        # "No signal" is not naming one
     toks = re.findall(r"[a-z]+", out.lower())
     return 0 < len(toks) <= max_words and any(w in toks for w in words)
 
@@ -307,7 +325,7 @@ def suite_hash() -> str:
     return hashlib.sha256(blob.encode()).hexdigest()[:12]
 
 
-def grader_hash() -> str:
+def grader_hash(unidata_version: "str | None" = None) -> str:
     """A short, stable fingerprint of HOW every task is graded: each task's grader
     name and arguments, plus the source of every grading function. Editing a
     grader's rule, its arguments or its implementation changes this value, and
@@ -316,11 +334,41 @@ def grader_hash() -> str:
     Every board point records the grader_hash it was graded under, and no
     comparison (delta, flip) is made across two different values."""
     import hashlib
+    import unicodedata
+    v = unicodedata.unidata_version if unidata_version is None else unidata_version
+    # NFKC normalisation depends on the interpreter's Unicode database. A runner
+    # upgrade that changes it changes how replies normalise, so it is graded data.
+    return hashlib.sha256(f"{grader_rules_hash()}|unidata={v}".encode()).hexdigest()[:12]
+
+
+def grader_rules_hash() -> str:
+    """grader_hash without the Unicode database version: the rules as written,
+    identical on every Python. The lock pins both."""
+    import hashlib
     import inspect
     parts = [f"{t.id}:{t.kind}:{t.grade.spec if isinstance(t.grade, Grader) else 'UNFINGERPRINTED'}"
              for t in SUITE]
     impl = [inspect.getsource(fn) for _, fn in sorted(_IMPL.items())]
     impl += [inspect.getsource(f) for f in (_as_text, _numbers, Grader)]
-    impl.append(repr(sorted(_DASHES_AS_MINUS.items())) + _NUMBER.pattern)
+    impl.append(repr(sorted(_DASHES_AS_MINUS.items())) + _NUMBER.pattern + _NEGATION.pattern)
+    impl += _pipeline_sources()
     blob = "\x1f".join(parts + impl)
     return hashlib.sha256(blob.encode()).hexdigest()[:12]
+
+
+def _pipeline_sources() -> List[str]:
+    """Everything between the provider's bytes and the grader's input: how the
+    answer text is extracted from each response shape, how parts are joined,
+    which finish reasons mean truncated or withheld, and the one function where
+    an answer meets its grader. A change to any of it changes what is graded as
+    surely as a change to a grader, so it is part of the fingerprint. Imported
+    lazily: run imports this module."""
+    import inspect
+    from . import providers as P
+    from . import run as R
+    fns = (P._text_from_raw, P._parts_text, P._delivered, P._finish_from_raw,
+           P.is_truncation, P.is_block, P.call_meta, P._mock, R.grade_call)
+    out = [inspect.getsource(f) for f in fns]
+    out.append(repr(sorted(P._TRUNCATION_REASONS)) + repr(sorted(P._BLOCK_REASONS)))
+    out.append(repr(sorted(P._MOCK_ANSWERS.items())))
+    return out

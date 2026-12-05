@@ -65,7 +65,8 @@ def test_a_crash_during_the_write_leaves_the_previous_board(tmp_path, monkeypatc
 def test_history_is_never_trimmed(tmp_path):
     board = tmp_path / "board.json"
     r = R.probe(STABLE)
-    pts = [{"t": f"2026-01-01T00:00:{i % 60:02d}Z", "acc": 1.0} for i in range(150)]
+    pts = [{"t": f"2026-01-01T{i // 60:02d}:{i % 60:02d}:00Z", "acc": 1.0, "reliability": 1.0,
+            "latency_ms": 1.0} for i in range(150)]
     board.write_text(json.dumps({"series": {"mock:stable": pts}}))
     R.update_metrics_file(str(board), [r], "2026-07-18T00:00:00Z")
     kept = json.loads(board.read_text())["series"]["mock:stable"]

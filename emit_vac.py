@@ -3,18 +3,18 @@ SPEC v0.1, profile modeldrift-board-v1): `vac/` = `vac.json` plus byte-copies of
 exactly the seven artifacts the manifest lists, nothing else.
 
 The claim is deliberately narrow: every PUBLISHED number is a deterministic,
-clock-free, byte-identical function of the COMMITTED per-run rows — grading and
+clock-free, byte-identical function of the COMMITTED per-run rows; grading and
 aggregation replay over stored artifacts, never reproduction of the live model
 responses (those are nondeterministic by construction and stay historical).
 
 Unlike evalmut's emitter this one runs no battery. The inputs are the repo's own
-committed artifacts — dashboard/drift_board.json (the stored rows), models.json (the
+committed artifacts; dashboard/drift_board.json (the stored rows), models.json (the
 registry), dashboard/narrative.json and RESULTS.md (the two published derived
-views) — and everything else is DERIVED from them by issuer code before anything
+views); and everything else is DERIVED from them by issuer code before anything
 is written:
 
   * the standings re-render: RESULTS.md rebuilt entirely from the last two
-    stored points per series and byte-compared against the committed file —
+    stored points per series and byte-compared against the committed file;
     REFUSED on mismatch, because a divergence means the board's two stores
     (eval-history, which report.py reads live, and the committed rows) disagree
     and a bundle must never notarize that;
@@ -22,16 +22,16 @@ is written:
   * the per-task flip / probe-alarm analysis, frozen here for the first time;
   * the per-point coherence gate over every stored row;
   * the suite fingerprint, recomputed from modeldrift/suite.py;
-  * the min-detectable-regression floor — 100 / graded calls, a pure function
+  * the min-detectable-regression floor; 100 / graded calls, a pure function
     of task counts that had never been published from any stored artifact.
 
 The stamp comes from git history with the fleet's dirty-tree refusal; sha256s
 come from the just-derived bytes; no clock is read anywhere, so re-emission is
 byte-identical and CI can re-run the emitter at the stamped commit and demand
-`diff -r` silence (regenerate-and-diff in the same job — this repo has been
+`diff -r` silence (regenerate-and-diff in the same job; this repo has been
 burned twice by second-workflow publish paths).
 
-`python3 emit_vac.py` — stdlib-only, offline, no model calls. Exits nonzero
+`python3 emit_vac.py`; stdlib-only, offline, no model calls. Exits nonzero
 only on a real refusal.
 """
 from __future__ import annotations
@@ -50,6 +50,8 @@ from modeldrift.policy import REL_FLOOR  # noqa: E402
 from modeldrift.flips import analyze  # noqa: E402
 from modeldrift.narrative import narrate  # noqa: E402
 from modeldrift.suite import SUITE, SUITE_VERSION, grader_hash, suite_hash  # noqa: E402
+_LOCK = json.loads((pathlib.Path(__file__).resolve().parent / "modeldrift" / "suite.lock.json")
+                   .read_text(encoding="utf-8"))
 
 ISSUER = "egnaro9/model-drift"
 
@@ -71,10 +73,10 @@ INPUTS = {
 
 # Every path whose bytes can change the emitted bundle. tests/ and prose are
 # deliberately excluded: a commit that cannot move the bundle must not move the
-# stamp (the fleet discipline — the bundle lands in a follow-up commit touching
+# stamp (the fleet discipline; the bundle lands in a follow-up commit touching
 # only vac/, and CI re-runs the emitter at the stamp expecting byte-identity,
 # stamp included). NOTE the difference from evalmut: the daily standings commit
-# touches drift_board.json, which IS an input here — so data commits move the
+# touches drift_board.json, which IS an input here; so data commits move the
 # stamp, and a bundle is always a frozen snapshot of one standings commit.
 CODE_PATHS = ("modeldrift", "pyproject.toml", "emit_vac.py",
               "dashboard/drift_board.json", "dashboard/narrative.json", "RESULTS.md")
@@ -96,7 +98,7 @@ def stamp_code_commit(repo: pathlib.Path = ROOT) -> str:
     outside = [ln for ln in dirty if not ln[3:].startswith(OUTPUT_PATHS)]
     if outside:
         raise RuntimeError(
-            "refusing to stamp a dirty tree — the stamped commit must "
+            "refusing to stamp a dirty tree; the stamped commit must "
             "contain the exact code and data that produced this bundle. "
             "Commit first:\n" + "\n".join(outside))
     commit = subprocess.run(
@@ -112,7 +114,7 @@ def read_inputs(root: pathlib.Path = ROOT) -> dict[str, bytes]:
 
 
 def derive(inputs: dict[str, bytes]) -> tuple[dict[str, bytes], dict]:
-    """({derived basename: bytes}, the declared numbers) — a pure function of
+    """({derived basename: bytes}, the declared numbers); a pure function of
     the input bytes. Every number is recomputed from the rows, never read from
     a published aggregate, so the manifest can never declare what a verifier
     would not re-earn. Raises rather than emits when the inputs are incoherent
@@ -122,13 +124,17 @@ def derive(inputs: dict[str, bytes]) -> tuple[dict[str, bytes], dict]:
     series = metrics.get("series") or {}
 
     fp = {"suite_version": SUITE_VERSION, "suite_hash": suite_hash(),
-          "grader_hash": grader_hash(),
+          # The grading the board's points were produced under: the rules plus
+          # the probe runner's Unicode database, as pinned in suite.lock.json.
+          # Not this interpreter's, so the bundle re-derives byte-identically on
+          # any supported Python.
+          "grader_hash": grader_hash(_LOCK["unidata_version"]),
           "tasks": len(SUITE), "task_ids": [t.id for t in SUITE]}
 
     bad = board.coherence(metrics, fp["suite_version"], fp["suite_hash"],
                           fp["task_ids"])
     # The null control, enforced: a mock point below 100% or with a recorded
-    # failure means the pipeline moved, not a model — nothing derived from
+    # failure means the pipeline moved, not a model; nothing derived from
     # rows like that deserves a manifest.
     bad += [f"{mid}[{i}]: the deterministic control moved "
             f"(acc {p.get('acc')!r}, fails {p.get('fails')!r})"
@@ -146,11 +152,11 @@ def derive(inputs: dict[str, bytes]) -> tuple[dict[str, bytes], dict]:
     if (json.dumps(blurb, indent=1) + "\n").encode() != inputs["narrative.json"]:
         raise RuntimeError(
             "dashboard/narrative.json is not what narrate() re-derives from "
-            "the committed rows — regenerate it (python3 -m "
+            "the committed rows; regenerate it (python3 -m "
             "modeldrift.narrative), commit, and re-run")
     if board.results_md_offline(series, registry).encode() != inputs["RESULTS.md"]:
         raise RuntimeError(
-            "RESULTS.md does not re-render from the committed rows — either it "
+            "RESULTS.md does not re-render from the committed rows; either it "
             "went stale, or eval-history (its live source) and "
             "dashboard/drift_board.json have diverged. Diagnose before bundling; "
             "a bundle must never notarize a board whose two stores disagree")
@@ -189,11 +195,11 @@ def derive(inputs: dict[str, bytes]) -> tuple[dict[str, bytes], dict]:
 
 
 def build_manifest(files: dict[str, bytes], numbers: dict, commit: str) -> str:
-    """The vac.json text — a pure function of the artifact bytes and the
+    """The vac.json text; a pure function of the artifact bytes and the
     stamped commit."""
     n = numbers
     metrics = json.loads(files["drift_board.json"])
-    # newest stored row's stamp — data-derived; no clock is read anywhere here
+    # newest stored row's stamp; data-derived; no clock is read anywhere here
     snapshot = max((p.get("t") or "" for pts in (metrics.get("series") or {}).values()
                     for p in pts), default="")
     manifest = {
@@ -203,7 +209,7 @@ def build_manifest(files: dict[str, bytes], numbers: dict, commit: str) -> str:
                 "the public drift board's derivation layer recomputes "
                 "deterministically and byte-identically offline from the "
                 f"repo-committed per-run rows: the standings table ({n['rows']} "
-                "rows — accuracy, delta vs previous run, verdict, and the "
+                "rows; accuracy, delta vs previous run, verdict, and the "
                 "min-detectable-regression floor 100/graded-calls), the "
                 f"generated narrative paragraph ({n['claims_fired']} claims "
                 "fired), and the per-task flip / probe-alarm analysis "
@@ -215,12 +221,12 @@ def build_manifest(files: dict[str, bytes], numbers: dict, commit: str) -> str:
                 f"dashboard/drift_board.json ({n['series']} series, {n['points']} "
                 "stored rows) joined to modeldrift/models.json under suite "
                 f"{SUITE_VERSION}; grading/aggregation replay over stored "
-                "artifacts only — offline, stdlib-only, no network, no model "
+                "artifacts only; offline, stdlib-only, no network, no model "
                 "calls, no clock"),
             "limitations": [
                 "the model responses are HISTORICAL: replay re-earns every "
                 "derivation (standings, narrative, flips, floors) from the "
-                "stored rows, never the measurements — the rows were written "
+                "stored rows, never the measurements; the rows were written "
                 "by the same scheduled job that made the model calls, and the "
                 "live probes are nondeterministic by construction (nine of "
                 "the tracked models reject a temperature parameter and the "
@@ -229,7 +235,7 @@ def build_manifest(files: dict[str, bytes], numbers: dict, commit: str) -> str:
                 "of this claim covers reproducing a model's answers",
                 "the eval-history database (full per-task prompts and answers) "
                 "is a mutable external store outside this bundle: "
-                "corroborating, never load-bearing — no bundled number "
+                "corroborating, never load-bearing; no bundled number "
                 "depends on it",
                 "this bundle proves the committed RESULTS.md re-renders "
                 "byte-identically from the committed rows (the emitter "
@@ -249,7 +255,7 @@ def build_manifest(files: dict[str, bytes], numbers: dict, commit: str) -> str:
                 "per-task failure identity in `fails` is the "
                 "median-representative sample's; the other samples' "
                 "identities land in `fails_runs` only from this code commit "
-                "on — earlier points keep only their spread (acc_spread)",
+                "on; earlier points keep only their spread (acc_spread)",
                 "rows that predate per-point suite stamping carry no "
                 "`suite`/`suite_hash` field; for those rows the single-suite "
                 "claim rests on the repo history of the frozen suite file, "
@@ -262,7 +268,7 @@ def build_manifest(files: dict[str, bytes], numbers: dict, commit: str) -> str:
         },
         "subject": {
             "kind": "suite-archetype",
-            "id": "model-drift public board — the derivation layer over "
+            "id": "model-drift public board; the derivation layer over "
                   "dashboard/drift_board.json",
             "version": {"suite_version": SUITE_VERSION,
                         "suite_hash": suite_hash(),
@@ -282,8 +288,8 @@ def build_manifest(files: dict[str, bytes], numbers: dict, commit: str) -> str:
             "grading": (
                 "deterministic end to end: the stored rows were graded by the "
                 "frozen suite's mechanical graders (exact / substring / regex "
-                "/ numeric compare — no LLM judge), and every bundled number "
-                "is a pure, clock-free function of those committed rows — "
+                "/ numeric compare; no LLM judge), and every bundled number "
+                "is a pure, clock-free function of those committed rows; "
                 "standings from the last two stored points per series "
                 "(verdict thresholds at ±1e-9, delta rounded to 4 places), "
                 "min-detectable floor = 100/graded, flip analysis from the "
@@ -294,7 +300,7 @@ def build_manifest(files: dict[str, bytes], numbers: dict, commit: str) -> str:
                 "deterministic fixture probed through the identical pipeline "
                 "every scheduled run, committed beside the real series, and "
                 "excluded from the narrative (by registry tier) and the flip "
-                "analysis (by id) — the emitter refuses to bundle any control "
+                "analysis (by id); the emitter refuses to bundle any control "
                 "point below 100% or carrying a failure, because a moved "
                 "control indicts the harness, not the models"),
         },
@@ -380,29 +386,29 @@ def build_manifest(files: dict[str, bytes], numbers: dict, commit: str) -> str:
             "expected": (
                 "every command exits 0 and every cmp stays silent: the emitter "
                 "re-derives the whole bundle offline from the rows committed "
-                "at the stamped commit — no network, no model calls, no clock "
-                "— byte-identical to this one (commands run from the bundle "
+                "at the stamped commit; no network, no model calls, no clock; "
+                "the result is byte-identical to this one (commands run from the bundle "
                 "directory), and the full test suite passes. Requires CPython "
                 ">= 3.11; the committed narrative.json was produced under CI's "
                 "3.12 and this bundle was cut and byte-verified against it "
-                "under 3.14 — repo CI re-emits at the stamped commit under "
+                "under 3.14; repo CI re-emits at the stamped commit under "
                 "3.12 and diffs"),
         },
-        # Seed fields for a registry MONITOR entry — additive, non-normative
+        # Seed fields for a registry MONITOR entry; additive, non-normative
         # in SPEC v0.1 (unknown keys are permitted and carry no meaning).
         "monitor": {
-            "cadence": "daily — track.yml cron '17 8 * * *'",
+            "cadence": "daily; track.yml cron '17 8 * * *'",
             "snapshot": snapshot,
             "freshness_gate": (
-                "a registry entry seeded from this bundle MUST fail red — "
-                "never skip — when it cannot fetch dashboard/drift_board.json "
+                "a registry entry seeded from this bundle MUST fail red; "
+                "never skip; when it cannot fetch dashboard/drift_board.json "
                 "from the issuer's main, or when the newest stored row is "
                 "older than 3x the cadence; 'checked and fresh' and 'never "
                 "checked' must be distinguishable outcomes (this repo has "
                 "already shipped three distinct stale-publish mechanisms)"),
             "supersession": (
                 "each refresh cuts a NEW closed bundle at the new standings "
-                "commit and supersedes this entry — the monitored claim is a "
+                "commit and supersedes this entry; the monitored claim is a "
                 "chain of frozen snapshots, never an edited one"),
         },
     }
@@ -410,7 +416,7 @@ def build_manifest(files: dict[str, bytes], numbers: dict, commit: str) -> str:
 
 
 def build_bundle(inputs: dict[str, bytes], commit: str) -> dict[str, bytes]:
-    """{basename: bytes} for the whole closed bundle, vac.json included — a
+    """{basename: bytes} for the whole closed bundle, vac.json included; a
     pure function of the input bytes and the stamp."""
     derived, numbers = derive(inputs)
     files = {**inputs, **derived}

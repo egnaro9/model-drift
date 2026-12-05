@@ -24,11 +24,15 @@ defaults:
 
 jobs:
   draft:
-    # Only off a probe that actually recorded something. Drafting from a failed
-    # run would write a post about numbers that were never stored.
+    # Off a probe that finished, pass or fail. The probe exits 1 whenever a
+    # credential is dark while still committing every other model's point, so
+    # `success` alone silently stopped drafting for as long as any key was dark.
+    # This job checks out main and drafts only from what was committed there, so
+    # a run that stored nothing (including a refused board) drafts nothing new.
     if: >
       github.event_name == 'workflow_dispatch' ||
-      github.event.workflow_run.conclusion == 'success'
+      github.event.workflow_run.conclusion == 'success' ||
+      github.event.workflow_run.conclusion == 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

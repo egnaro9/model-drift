@@ -97,6 +97,9 @@ jobs:
           FILES: ${{ steps.pick.outputs.files }}
         run: |
           set -euo pipefail
+          # Split on spaces into an array, never through an unquoted expansion,
+          # so no file name is ever glob-expanded.
+          read -r -a files <<< "$FILES"
           # inputs.dry_run is EMPTY on a schedule trigger, so this must test for
           # "true" and not for "false". Testing "= false" made the cron dry-run
           # forever: a daily green run that never created a draft, which is the
@@ -105,7 +108,7 @@ jobs:
           # safe unless asked otherwise.
           if [ "$DRY_RUN" = "true" ]; then
             echo "dry run (dispatch default); pass dry_run=false to push for real"
-            python tools/devto_push.py --dry-run $FILES
+            python tools/devto_push.py --dry-run "${files[@]}"
           else
-            python tools/devto_push.py $FILES
+            python tools/devto_push.py "${files[@]}"
           fi

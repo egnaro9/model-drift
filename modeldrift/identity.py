@@ -44,7 +44,11 @@ _PING = "Reply with the single word: ok"
 # `gpt-5-mini` is the cheaper-alias downgrade this check exists to catch, so a tier
 # word (mini, nano, lite, fast, turbo...) is never accepted as a "version suffix".
 # A '.' is not a separator here: `grok-4` -> `grok-4.5` is a different model.
-_VERSION_TOKEN = r"(?:\d{8}|\d{4}(?:[-_]\d{2}){0,2}|\d{2}[-_]\d{2}|\d{3}|v\d+(?:\.\d+)*|latest|preview|exp)"
+_VERSION_TOKEN = r"(?:\d{8}|\d{4}(?:[-_]\d{2}){0,2}|\d{2}[-_]\d{4}|\d{2}[-_]\d{2}|\d{3}|v\d+(?:\.\d+)*|latest|preview|exp)"
+# `gpt-4-1106-preview` and `gpt-4-0125-preview` are GPT-4 Turbo, a different model
+# from `gpt-4`, named as a bare four-digit build followed by "preview". That one
+# shape is never a version stamp, in either direction.
+_TURBO_PREVIEW = re.compile(r"(?:^|[-_])\d{4}[-_]preview(?:$|[-_])")
 _VERSION_SUFFIX = re.compile(rf"{_VERSION_TOKEN}(?:[-_@:]{_VERSION_TOKEN})*")
 # Mode qualifiers some providers drop when they echo the id. Only ever accepted as a
 # DROPPED suffix (we asked for the qualified id and got the base one back): xAI
@@ -88,10 +92,18 @@ def _consistent(requested: str, served: str) -> bool:
         return False
     if a == b:
         return True
+    # `-latest` on the REQUESTED id is an alias for whichever dated snapshot is
+    # current (`claude-3-5-sonnet-latest` -> `claude-3-5-sonnet-20241022`).
+    if a.endswith("-latest") and _consistent(a[: -len("-latest")], b):
+        return True
     if b.startswith(a) and b[len(a):len(a) + 1] in _SEPARATORS:
-        return _VERSION_SUFFIX.fullmatch(b[len(a) + 1:]) is not None
+        added = b[len(a) + 1:]
+        return (_VERSION_SUFFIX.fullmatch(added) is not None
+                and not _TURBO_PREVIEW.search(added))
     if a.startswith(b) and a[len(b):len(b) + 1] in _SEPARATORS:
         dropped = a[len(b) + 1:]
+        if _TURBO_PREVIEW.search(dropped):
+            return False
         return (_VERSION_SUFFIX.fullmatch(dropped) is not None
                 or _DROPPABLE_QUALIFIER.fullmatch(dropped) is not None)
     return False

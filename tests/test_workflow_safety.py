@@ -72,10 +72,117 @@ def test_track_commits_the_board_even_when_the_probe_exits_nonzero():
     assert "!cancelled()" in commit.get("if", "") and "steps.report.outcome == 'success'" in commit["if"]
 
 
-def test_the_alert_step_does_not_open_a_duplicate_issue():
-    steps = _load(ROOT / ".github/workflows/track.yml")["jobs"]["probe"]["steps"]
-    alert = next(s for s in steps if s.get("name", "").startswith("Open a regression alert"))
-    assert "gh issue list" in alert["run"] and "grep -Fx" in alert["run"]
+def _track_steps():
+    return _load(ROOT / ".github/workflows/track.yml")["jobs"]["probe"]["steps"]
+
+
+def _step(prefix):
+    return next(s for s in _track_steps() if s.get("name", "").startswith(prefix))
+
+
+def test_nothing_is_published_after_the_probe_refuses_the_board():
+    """Exit 2 is the probe refusing a board it could not validate. The probe step
+    records its exit code before failing, and report, commit and alert are all
+    gated on it, so a refused board is never rendered, committed or alerted on."""
+    probe = _step("Probe the models")
+    assert 'echo "rc=$rc" >> "$GITHUB_OUTPUT"' in probe["run"] and "set +e" in probe["run"]
+    for name in ("Report, update standings", "Commit the updated standings",
+                 "Open a regression alert"):
+        assert "steps.probe.outputs.rc != '2'" in _step(name)["if"], name
+
+
+def test_the_run_budget_leaves_room_for_report_and_commit():
+    from modeldrift.run import RUN_BUDGET_S
+    job = _load(ROOT / ".github/workflows/track.yml")["jobs"]["probe"]
+    probe = _step("Probe the models")
+    after = sum(_step(n)["timeout-minutes"] for n in
+                ("Report, update standings", "Commit the updated standings", "Open a regression alert"))
+    before = _step("Verify each provider")["timeout-minutes"]
+    assert RUN_BUDGET_S / 60 + 10 <= probe["timeout-minutes"]
+    assert before + probe["timeout-minutes"] + after + 5 <= job["timeout-minutes"]
+
+
+def test_report_gets_this_runs_stamp_and_writes_per_model_alerts():
+    rep = _step("Report, update standings")
+    assert rep["env"]["RUN_STAMP"] == "${{ steps.probe.outputs.stamp }}"
+    assert '--run-stamp "$RUN_STAMP"' in rep["run"] and "--alert-dir" in rep["run"]
+    assert "python -m modeldrift.rederive" in rep["run"]
+    assert "dashboard/standings.json" in _step("Commit the updated standings")["run"]
+
+
+def _fake_gh(tmp_path, bodies, fail_list=False):
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    (tmp_path / "bodies.txt").write_text("\n".join(bodies) + ("\n" if bodies else ""))
+    gh = bin_ / "gh"
+    gh.write_text(f"""#!/bin/bash
+case "$1 $2" in
+  "issue list") {"exit 1" if fail_list else 'cat "' + str(tmp_path / "bodies.txt") + '"'} ;;
+  "label create") exit 0 ;;
+  "issue create") shift 2; printf '%s\\n' "$*" >> "{tmp_path / 'created.txt'}" ;;
+  *) exit 9 ;;
+esac
+""")
+    gh.chmod(0o755)
+    return bin_
+
+
+def _replay_alert_step(tmp_path, alerts, bodies, fail_list=False):
+    import os
+    import subprocess
+    run = _step("Open a regression alert")["run"]
+    temp = tmp_path / "runner"
+    (temp / "alerts").mkdir(parents=True)
+    for i, (title, body) in enumerate(alerts):
+        (temp / "alerts" / f"{i:02d}.md").write_text(title + "\n\n" + body + "\n")
+    env = {"PATH": f"{_fake_gh(tmp_path, bodies, fail_list)}:{os.environ['PATH']}",
+           "RUNNER_TEMP": str(temp), "GH_TOKEN": "x"}
+    p = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", run],
+                       env=env, capture_output=True, text=True, timeout=30)
+    created = (tmp_path / "created.txt")
+    issues = [ln for ln in created.read_text().splitlines() if ln.startswith("--title ")] \
+        if created.exists() else []
+    return p.returncode, issues
+
+
+def _alert(model, t, label="GPT-5"):
+    from modeldrift.report import ModelStatus, alert_issue_for
+    s = ModelStatus(model, label, 0.6, -0.4, "regressed", t[:10], 35)
+    return alert_issue_for(s, f"{model}@{t}")
+
+
+def test_the_alert_step_opens_one_issue_per_model_and_skips_closed_duplicates(tmp_path):
+    a = _alert("openai:gpt-5", "2026-12-05T08:17:00Z")
+    b = _alert("xai:grok-4.5", "2026-12-05T08:17:00Z", "Grok 4.5")
+    # the gpt-5 event was already reported (in an issue that has since been CLOSED)
+    rc, created = _replay_alert_step(tmp_path, [a, b], [a[1]])
+    assert rc == 0
+    assert len(created) == 1 and "Grok 4.5" in created[0]
+
+
+def test_the_alert_step_fails_closed_when_issues_cannot_be_listed(tmp_path):
+    rc, created = _replay_alert_step(tmp_path, [_alert("openai:gpt-5", "2026-12-05T08:17:00Z")],
+                                     [], fail_list=True)
+    assert rc != 0 and created == []
+
+
+def test_secret_holding_jobs_install_exact_versions():
+    cons = (ROOT / ".github/constraints/secret-jobs.txt").read_text().splitlines()
+    pins = [c for c in cons if c.strip() and not c.startswith("#")]
+    assert pins and all(re.fullmatch(r"[A-Za-z0-9_.\-]+==[0-9][A-Za-z0-9_.]*", c) for c in pins), pins
+    for wf in ("track.yml", "publish.yml"):
+        assert "-c .github/constraints/secret-jobs.txt" in (ROOT / ".github/workflows" / wf).read_text(), wf
+
+
+def test_devto_file_list_is_never_glob_expanded():
+    t = (ROOT / ".github/workflows/devto-drafts.yml").read_text()
+    assert not re.search(r"devto_push\.py[^\n]*[^\"{]\$FILES", t)
+    assert '"${files[@]}"' in t
+
+
+def test_drafting_continues_while_a_credential_is_dark():
+    cond = _load(ROOT / ".github/workflows/draft.yml")["jobs"]["draft"]["if"]
+    assert "conclusion == 'failure'" in cond and "conclusion == 'success'" in cond
 
 
 def test_ci_mock_checks_cannot_pass_on_a_substring():

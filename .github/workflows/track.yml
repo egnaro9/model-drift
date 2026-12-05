@@ -27,8 +27,12 @@ defaults:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    # A bound on the whole job. Each call has a 60 s socket timeout, but a
-    # slow-drip endpoint resets that on every byte, and the runner default is 6 h.
+    # A backstop on the whole job; the runner default is 6 h. The probe bounds
+    # itself well inside this: every call has a total wall-clock deadline (not a
+    # per-read socket timeout, which a slow-drip endpoint resets on every byte),
+    # every model has a budget, and the whole run has a budget of 110 minutes.
+    # The probe step's own timeout (120) sits between the run budget and this
+    # one, so even a probe that somehow overran leaves time for report and commit.
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -41,9 +45,12 @@ jobs:
       # that needs them installed.
       # Pinned to a commit: this job holds every provider key and DATABASE_URL, so
       # whatever eval-history's main holds tomorrow must not run here unreviewed.
+      # Every transitive dependency is pinned too (.github/constraints), so a
+      # new release of anything evalhistory pulls in cannot run here unreviewed.
       - run: |
           pip install -e .
-          pip install 'evalhistory @ git+https://github.com/egnaro9/eval-history@86dfeea8a5a2f91e6650f9c7de45ea3e871d0b0f' \
+          pip install -c .github/constraints/secret-jobs.txt \
+                      'evalhistory @ git+https://github.com/egnaro9/eval-history@86dfeea8a5a2f91e6650f9c7de45ea3e871d0b0f' \
                       'psycopg[binary]==3.3.9'
 
       # Before spending ~1,800 calls scoring the models, check the providers are
@@ -53,6 +60,7 @@ jobs:
       # goes red), not a reason to discard the day's data — the probe still runs.
       - name: Verify each provider serves the model it was asked for
         continue-on-error: true
+        timeout-minutes: 5
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -63,6 +71,7 @@ jobs:
 
       - name: Probe the models that have a key set
         id: probe
+        timeout-minutes: 120
         env:
           # Each is optional — the runner skips any model whose key is absent,
           # so you fund exactly the models you add here as secrets.
@@ -77,30 +86,49 @@ jobs:
           # recorded since, which every run printed and nobody acted on. Never echoed
           # and never an argument: a connection string on a command line lands in the log.
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: python -m modeldrift.run
+        # rc is recorded before the step fails, so the steps below can tell
+        # "some models failed" (1) from "the board was refused" (2).
+        run: |
+          set +e
+          python -m modeldrift.run
+          rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          exit $rc
 
-      # The probe exits 1 when a whole credential is dark (or a model's probe
-      # crashed), so the job goes red. That must not throw away the other models'
-      # points, which the probe has already written to the board: report and
-      # commit run whenever the probe step ran to completion, pass or fail. A
-      # crash before the board write leaves the board untouched (the write is
-      # atomic), so the commit step then finds nothing to commit.
+      # The probe exits 1 when a credential is dark, a model's probe crashed, or a
+      # model ran out of its time budget, so the job goes red. That must not throw
+      # away the other models' points: the probe writes each model's point to the
+      # board (atomically) the moment that model finishes, and report and commit
+      # run whenever the probe step ended in success or failure, including its
+      # own step timeout. They never run after exit 2: that is the probe refusing
+      # a board it could not validate, and nothing is rendered, alerted or
+      # committed from a refused board (report validates it again and refuses too).
       - name: Report, update standings, alert only on a regression
         id: report
-        if: ${{ !cancelled() && (steps.probe.outcome == 'success' || steps.probe.outcome == 'failure') }}
+        if: ${{ !cancelled() && steps.probe.outputs.rc != '2' && (steps.probe.outcome == 'success' || steps.probe.outcome == 'failure') }}
+        timeout-minutes: 5
+        env:
+          # Only a point stamped by THIS run can raise an alert. Without a stamp
+          # (a probe that died before writing one) report renders and stays quiet.
+          RUN_STAMP: ${{ steps.probe.outputs.stamp }}
         run: |
+          python -m modeldrift.rederive
           python -m modeldrift.report \
             --results RESULTS.md \
-            --alert "$RUNNER_TEMP/alert.md" \
+            --standings dashboard/standings.json \
+            --run-stamp "$RUN_STAMP" \
+            --alert-dir "$RUNNER_TEMP/alerts" \
             --draft "$RUNNER_TEMP/draft.md" \
             --notes dashboard/notes.json
 
       - name: Commit the updated standings
-        if: ${{ !cancelled() && steps.report.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.probe.outputs.rc != '2' && steps.report.outcome == 'success' }}
+        timeout-minutes: 5
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add RESULTS.md dashboard/drift_board.json dashboard/narrative.json dashboard/notes.json
+          git add RESULTS.md dashboard/drift_board.json dashboard/narrative.json dashboard/notes.json \
+                  dashboard/standings.json
           git diff --cached --quiet && { echo "nothing changed"; exit 0; }
           git commit -m "chore: update drift standings [skip ci]"
           # A push landing on main while the probe was running used to lose the
@@ -111,18 +139,20 @@ jobs:
             if git push; then echo "pushed on attempt $attempt"; exit 0; fi
             echo "push rejected - rebasing onto origin/main and retrying"
             if ! git pull --rebase origin main; then
-              # A content conflict, not a non-fast-forward. The only files that
-              # can conflict here are RESULTS.md and narrative.json, which are
-              # pure functions of the board, and drift_board.json merges cleanly
-              # because each run only appends its own points (history is never
-              # trimmed, so the older end of a series does not change). Text-merging a derived
-              # file is the wrong operation: take the merged inputs and derive
-              # it again. This lost a 47-minute run once, on 2026-09-22.
+              # A content conflict, not a non-fast-forward. Only the derived files
+              # (RESULTS.md, narrative.json, standings.json, pure functions of the
+              # board) are resolved here. drift_board.json is NOT resolved: every
+              # write changes its top-level `updated` line, so a concurrent board
+              # change can conflict, and a board is never text-merged by a bot.
+              # That aborts with an error and the run's commit stays unpushed
+              # for a human. Text-merging a derived file is the wrong operation:
+              # take the merged inputs and derive it again. This lost a
+              # 47-minute run once, on 2026-09-22.
               conflicts=$(git diff --name-only --diff-filter=U)
               echo "conflicts: $conflicts"
               for f in $conflicts; do
                 case "$f" in
-                  RESULTS.md|dashboard/narrative.json) ;;
+                  RESULTS.md|dashboard/narrative.json|dashboard/standings.json) ;;
                   *) echo "::error::unexpected conflict in $f, which is not a derived file"
                      git rebase --abort; exit 1 ;;
                 esac
@@ -133,7 +163,7 @@ jobs:
               git add $conflicts
               GIT_EDITOR=true git rebase --continue || exit 1
               python -m modeldrift.rederive
-              git add RESULTS.md dashboard/narrative.json
+              git add RESULTS.md dashboard/narrative.json dashboard/standings.json
               git diff --cached --quiet || git commit --amend --no-edit
             fi
           done
@@ -142,30 +172,42 @@ jobs:
 
       # ── news, not schedule: the next two only fire on a real regression ──
       - name: Open a regression alert issue
-        if: ${{ !cancelled() && steps.report.outputs.regressed == 'true' }}
+        if: ${{ !cancelled() && steps.probe.outputs.rc != '2' && steps.report.outputs.regressed == 'true' }}
+        timeout-minutes: 3
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          title=$(head -1 "$RUNNER_TEMP/alert.md")
-          body=$(tail -n +3 "$RUNNER_TEMP/alert.md")
-          # One issue per event. report.py only raises a regression on the run
-          # that produced it, and this is the second guard: an OPEN drift issue
-          # with the same title means the event is already being looked at.
-          if gh issue list --state open --label drift --limit 100 --json title \
-               --jq '.[].title' | grep -Fx -- "$title" >/dev/null; then
-            echo "an open drift issue already has this title; not opening a duplicate"
-            exit 0
-          fi
+          # One issue per model and event. report.py writes one file per model
+          # whose newest point was stamped by this run, each carrying a hidden
+          # marker `<!-- model-drift-event: <model>@<stamp> -->`. Every drift
+          # issue, OPEN OR CLOSED, is fetched once; an event whose marker is
+          # already in one is skipped. If the list cannot be fetched, nothing is
+          # opened (fail closed) rather than risking duplicates.
+          existing="$RUNNER_TEMP/drift_issues.txt"
+          gh issue list --state all --label drift --limit 1000 --json body \
+            --jq '.[].body' > "$existing"
           # Ensure the label exists first. A missing 'drift' label made
           # `gh issue create --label drift` fail, and the trailing `|| true`
-          # swallowed it — so a real regression opened no issue at all. Create
+          # swallowed it, so a real regression opened no issue at all. Create
           # it (idempotent), then let a genuine failure surface instead of hiding.
           gh label create drift --color b7761a \
             --description "Automated model-drift regression alert" --force >/dev/null 2>&1 || true
-          gh issue create --title "$title" --body "$body" --label drift
+          shopt -s nullglob
+          for f in "$RUNNER_TEMP"/alerts/*.md; do
+            marker=$(grep -o -m1 -- '<!-- model-drift-event: [^>]* -->' "$f")
+            if [ -z "$marker" ]; then
+              echo "::error::$f has no event marker; not opening it"; exit 1
+            fi
+            if grep -Fq -- "$marker" "$existing"; then
+              echo "already reported: $marker"; continue
+            fi
+            title=$(head -1 "$f")
+            body=$(tail -n +3 "$f")
+            gh issue create --title "$title" --body "$body" --label drift
+          done
 
       - name: Upload the ready-to-post draft (post it by hand, if it's worth saying)
-        if: ${{ !cancelled() && steps.report.outputs.regressed == 'true' }}
+        if: ${{ !cancelled() && steps.probe.outputs.rc != '2' && steps.report.outputs.regressed == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: social-draft
