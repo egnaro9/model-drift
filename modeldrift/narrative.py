@@ -45,10 +45,13 @@ class Row:
     """One model's latest point, joined to its registry metadata."""
 
     def __init__(self, model_id: str, point: dict, meta: Optional[dict] = None) -> None:
+        import html as _html
         meta = meta or {}
         self.id = model_id
-        self.label = meta.get("label") or model_id
-        self.group = meta.get("group") or ""
+        # Escaped once, here: labels and groups are interpolated into the html
+        # sentence, and the plain-text copy is unescaped by _strip.
+        self.label = _html.escape(str(meta.get("label") or model_id))
+        self.group = _html.escape(str(meta.get("group") or ""))
         self.tier = meta.get("tier") or ""
         self.stamp = point.get("t") or ""
         self.acc = _num(point.get("acc"))
@@ -65,9 +68,9 @@ class Row:
         """Did every call in this model's run succeed?
 
         This is the difference between a measurement and an artifact. `probe()`
-        scores a failed call as wrong and still records the point, so a model
-        that got rate-limited halfway through comes back with a depressed
-        accuracy and a latency measured over whichever calls happened to get
+        keeps failed calls off the accuracy line, but a model that got
+        rate-limited halfway through still comes back with an accuracy over
+        fewer calls and a latency measured over whichever calls happened to get
         through. Narrating that as "the fastest model" or "the lowest scorer"
         would be reporting the provider's Monday morning as a property of the
         model. Degraded rows stay on the chart; they just can't win a
@@ -162,7 +165,14 @@ def claim_cheap_matches_flagship(rows: Sequence[Row]) -> Optional[str]:
             continue
         flagship = flagships[0]
         winners = [r for r in cheap if r.acc >= flagship.acc]
-        if winners and (best is None or len(winners) > len(best[1])):
+        # EVERY cheaper tier, or the claim does not fire. The sentence concludes
+        # "within that lab, paying more buys no accuracy", which is a claim about the
+        # lab's cheaper tiers as a whole. It used to fire on the ones that won and
+        # stay silent about the rest: GPT-5 mini and nano at 100% "matched the
+        # flagship" while GPT-4o mini, the same lab's mini tier, sat at 80%.
+        if len(winners) != len(cheap):
+            continue
+        if best is None or len(winners) > len(best[1]):
             best = (group, winners, flagship)
     if not best:
         return None
@@ -180,13 +190,16 @@ def claim_cheap_matches_flagship(rows: Sequence[Row]) -> Optional[str]:
     scores = (parts[0] if len(parts) == 1 else
               " and ".join(parts) if len(parts) == 2 else
               ", ".join(parts[:-1]) + f", and {parts[-1]}")
-    plural = "" if len(winners) == 1 else "s"
     # Scoped to the lab it was computed over. "the cheap seat costs nothing"
-    # reads as a claim about cheap models generally, and on this same board
-    # Meta's and OpenAI's cheaper tiers cost a great deal.
-    return (f"<strong>{group}'s cheaper tier{plural} {verb} its own flagship</strong> — "
-            f"{scores}, against {flagship.label} at {_pct(flagship.acc)} — so within "
-            f"that lab, on this suite, paying more buys no accuracy.")
+    # reads as a claim about cheap models generally, and on other labs on this
+    # same board the cheaper tiers cost a great deal.
+    # "Every" takes a singular verb, so both subjects do.
+    subject = "every cheaper tier" if len(winners) > 1 else "its cheaper tier"
+    verb = {"beat": "beats", "match": "matches"}.get(verb, "matches or beats")
+    return (f"<strong>{group}: {subject} {verb} "
+            f"its own flagship</strong> ({scores}, against {flagship.label} at "
+            f"{_pct(flagship.acc)}), so within that lab, on this suite, paying more buys "
+            f"no accuracy.")
 
 
 def claim_perfect_scores(rows: Sequence[Row]) -> Optional[str]:
@@ -203,10 +216,10 @@ def claim_perfect_scores(rows: Sequence[Row]) -> Optional[str]:
     perfect = [r for r in scored if r.acc >= 1.0]
     if not perfect:
         leaders = _extremes(scored, "acc", want_max=True)
-        return (f"<strong>Nothing reached 100%</strong> — {_names(leaders)} "
+        return (f"<strong>Nothing reached 100%</strong>: {_names(leaders)} "
                 f"lead{'s' if len(leaders) == 1 else ''} at {_pct(leaders[0].acc)}.")
     if len(perfect) == n:
-        return (f"<strong>All {n} models that reported cleanly are at 100%</strong> — "
+        return (f"<strong>All {n} models that reported cleanly are at 100%</strong>, so "
                 f"the suite has stopped separating them, which is its own signal.")
     return (f"<strong>{len(perfect)} of the {n} models that reported cleanly answer "
             f"the whole suite correctly</strong> ({_names(perfect)}).")
@@ -270,7 +283,7 @@ def claim_speed_accuracy(rows: Sequence[Row]) -> Optional[str]:
     if len(fastest) == 1 and len(worst) == 1 and fastest[0].id == worst[0].id:
         r = fastest[0]
         return (f"<strong>{r.label} answers fastest and scores lowest</strong> "
-                f"({_ms(r.latency)} at {_pct(r.acc)}) — a speed/quality tradeoff you "
+                f"({_ms(r.latency)} at {_pct(r.acc)}), a speed and quality tradeoff you "
                 f"can see rather than argue about.")
     return speed_only
 
@@ -357,8 +370,8 @@ def narrate(metrics: dict, registry: Sequence[dict], limit: int = 3) -> dict:
 
     if len(clean) < 2:
         n = len(clean)
-        body = (f"The board has {n} clean run{'' if n == 1 else 's'} to compare so far "
-                f"— not enough to rank models against each other yet.")
+        body = (f"The board has {n} clean run{'' if n == 1 else 's'} to compare so far, "
+                f"not enough to rank models against each other yet.")
         return {"sentences": [], "html": body, "text": _strip(body),
                 "models": len(rows), "clean": n, "updated": stamp, "claims_fired": 0}
 
@@ -382,7 +395,7 @@ def narrate(metrics: dict, registry: Sequence[dict], limit: int = 3) -> dict:
         lead += (f" {dark} of the {tracked} tracked models did not return a clean "
                  f"run and {'is' if dark == 1 else 'are'} left out of the "
                  f"comparisons below.")
-    tail = (f"<em>Generated from the run of {_date(stamp)} — this paragraph is rebuilt "
+    tail = (f"<em>Generated from the run of {_date(stamp)}. This paragraph is rebuilt "
             f"from the board's own numbers, never hand-written.</em>")
     html = " ".join([lead] + sentences + [tail])
     return {"sentences": sentences, "html": html, "text": _strip(html),
@@ -424,8 +437,9 @@ def _date(stamp: str) -> str:
 
 
 def _strip(html: str) -> str:
+    import html as _html
     import re
-    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html)).strip()
+    return _html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html)).strip())
 
 
 def main(argv: Optional[List[str]] = None) -> int:

@@ -113,7 +113,7 @@ def test_results_md_does_not_flag_a_delta_above_the_floor():
                         "2026-07-31", 35)
     md = results_md([above])
     assert "below floor" not in md
-    assert "±2.9" in md
+    assert "±2.8" in md   # 100/35 = 2.857, truncated like every number in the table
 
 
 def test_results_md_tolerates_runs_predating_graded_total():

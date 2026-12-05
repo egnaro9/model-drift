@@ -34,23 +34,33 @@ concurrency:
   group: publish
   cancel-in-progress: false
 
+# Every `run:` uses bash with pipefail (`bash --noprofile --norc -eo pipefail {0}`).
+# The runner's default is `bash -e {0}`, where `a | grep b` passes when `a` fails.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with: { python-version: "3.12" }
-      - run: pip install -e ".[dev]"
+      # Exact versions: this job holds the publishing keys.
+      - run: pip install -c .github/constraints/secret-jobs.txt -e ".[dev]"
 
       # ONE post per week, and it is measured rather than a preference: the
       # 2026-08-14 double launch got under 25 views each and zero comments,
       # while the same topic alone five days earlier got 48 views and 5.
       - name: Choose the post
         id: pick
-        run: python -m modeldrift.publish --pick --posts posts --slug "${{ inputs.slug }}"
+        env:
+          SLUG_INPUT: "${{ inputs.slug }}"
+        run: python -m modeldrift.publish --pick --posts posts --slug "$SLUG_INPUT"
 
       # ONE post per week, unless the POST ITSELF declares an exception. The rule
       # is measured and worth keeping; it is also not a law of nature, and an
@@ -66,11 +76,13 @@ jobs:
       - name: One post per week, unless this one is a declared exception
         id: cadence
         if: steps.pick.outputs.slug != ''
+        env:
+          SLUG: ${{ steps.pick.outputs.slug }}
         run: |
           set -euo pipefail
           recent=$(git log --since="6 days ago" --format=%s -- posts/ | grep -c '^publish:' || true)
           echo "posts published in the last 6 days: $recent"
-          slug='${{ steps.pick.outputs.slug }}'
+          slug="$SLUG"
           if [ "$recent" = "0" ]; then
             echo "go=true" >> "$GITHUB_OUTPUT"
           elif grep -qE '^cadence_exception:[[:space:]]*\S' "posts/$slug.md"; then
@@ -99,9 +111,11 @@ jobs:
 
       - name: Publish on the site
         if: steps.cadence.outputs.go == 'true' && inputs.dry_run != 'true'
+        env:
+          SLUG: ${{ steps.pick.outputs.slug }}
         run: |
           set -euo pipefail
-          slug='${{ steps.pick.outputs.slug }}'
+          slug="$SLUG"
           python - "$slug" <<'PY'
           import pathlib, sys, re
           p = pathlib.Path(f"posts/{sys.argv[1]}.md"); s = p.read_text()
@@ -125,9 +139,11 @@ jobs:
       - name: GATE, wait for the canonical to be live
         id: gate
         if: steps.cadence.outputs.go == 'true' && inputs.dry_run != 'true'
+        env:
+          SLUG: ${{ steps.pick.outputs.slug }}
         run: |
           set -euo pipefail
-          url="https://erikhill.dev/notes/${{ steps.pick.outputs.slug }}/"
+          url="https://erikhill.dev/notes/$SLUG/"
           echo "waiting for $url"
           for i in $(seq 1 60); do
             code=$(curl -s -o /dev/null -w "%{http_code}" "$url")
@@ -140,7 +156,7 @@ jobs:
           echo "::warning::crosspost.yml publishes it once the page is up, and goes red if the"
           echo "::warning::page is still missing 48 hours after the note's date."
           {
-            echo "### Published on the repo, cross-post pending: ${{ steps.pick.outputs.slug }}"
+            echo "### Published on the repo, cross-post pending: $SLUG"
             echo ""
             echo "The site had not built the page within 30 minutes. crosspost.yml retries."
           } >> "$GITHUB_STEP_SUMMARY"
@@ -149,12 +165,15 @@ jobs:
         if: steps.gate.outputs.live == 'true' && inputs.dry_run != 'true'
         env:
           DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
-        run: python tools/devto_publish.py --slug "${{ steps.pick.outputs.slug }}"
+          SLUG: "${{ steps.pick.outputs.slug }}"
+        run: python tools/devto_publish.py --slug "$SLUG"
 
       - name: Hand LinkedIn back to Erik
         if: steps.gate.outputs.live == 'true' && inputs.dry_run != 'true'
+        env:
+          SLUG: ${{ steps.pick.outputs.slug }}
         run: |
-          slug='${{ steps.pick.outputs.slug }}'
+          slug="$SLUG"
           {
             echo "## Published: $slug"
             echo ""

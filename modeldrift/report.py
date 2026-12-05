@@ -293,34 +293,93 @@ def fill_graded_from_metrics(statuses: List[ModelStatus], metrics: dict) -> None
             s.graded = int(g)
 
 
+def pct1(fraction: float) -> str:
+    """A fraction as a percentage to one decimal, TRUNCATED, never rounded up.
+
+    82.857% prints as 82.8%, not 82.9%. The narrative already truncated; the
+    standings table and the dashboard rounded, so the same score read higher in
+    the table than in the prose beside it. The epsilon absorbs binary floating
+    point (0.58 * 100 is 57.99999999999999) without reaching the next tenth from
+    a value genuinely below it.
+    """
+    return f"{math.floor(fraction * 1000 + 1e-6) / 10:.1f}"
+
+
+def pts1(delta: float) -> str:
+    """A signed move in points to one decimal, truncated toward zero."""
+    v = math.floor(abs(delta) * 1000 + 1e-6) / 10
+    sign = "-" if delta < 0 and v else "+"
+    return f"{sign}{v:.1f}"
+
+
+def _trunc1(v: float) -> str:
+    """A non-negative number to one decimal, truncated."""
+    return f"{math.floor(v * 10 + 1e-6) / 10:.1f}"
+
+
+def below_floor(delta: Optional[float], floor: Optional[float]) -> bool:
+    """Whether a nonzero move is smaller than the arithmetic floor.
+
+    Compared with the board's storage tolerance, the same margin clears_floor uses,
+    so a one-item move flags (or not) the same way whether it was stored as
+    -0.0286 or -0.0285.
+    """
+    if floor is None or delta is None:
+        return False
+    move = abs(delta) * 100
+    return 1e-9 < move < floor - POINT_TOLERANCE
+
+
+def display_verdict(s: ModelStatus) -> str:
+    """The verdict the PUBLIC table prints.
+
+    The raw verdict calls any drop "regressed", including one item flipping inside
+    the model's own run-to-run spread, which is exactly the move regressions() and
+    the findings gate refuse to report. The table printed those in red anyway, so
+    four single-item moves sat under "regressed" while no alert fired. A move that
+    does not clear the reportable threshold is shown as "within noise".
+    """
+    if s.verdict in ("regressed", "improved") and s.delta is not None:
+        if not clears_floor(abs(s.delta) * 100, reportable_threshold(s.graded, s.noise_pts)):
+            return "within noise"
+    return s.verdict
+
+
 def results_md(statuses: List[ModelStatus]) -> str:
-    icon = {"regressed": "🔴", "improved": "🟢", "unchanged": "⚪", "baseline": "🔵", "no-data": "⚫"}
+    icon = {"regressed": "🔴", "improved": "🟢", "unchanged": "⚪", "baseline": "🔵",
+            "no-data": "⚫", "within noise": "⚪"}
     rows = []
     for s in statuses:
         if s.latest is None:
-            rows.append(f"| {s.label} | — | — | — | ⚫ no runs yet |")
+            rows.append(f"| {s.label} | n/a | n/a | n/a | ⚫ no runs yet |")
             continue
-        d = "—" if s.delta is None else f"{s.delta*100:+.1f} pts"
+        d = "n/a" if s.delta is None else f"{pts1(s.delta)} pts"
         floor = min_detectable_change(s.graded)
         # Print the floor beside the delta so a movement smaller than one question cannot
-        # be read as a result. Flag it explicitly when the delta is under the floor — that
+        # be read as a result. Flag it explicitly when the delta is under the floor: that
         # is the denominator moving, not the model.
+        # Truncated like every other number in the table: 100/35 = 2.857 prints
+        # as 2.8, never rounded up to 2.9.
         if floor is None:
-            f_txt = "—"
-        elif s.delta is not None and 1e-9 < abs(s.delta * 100) < floor:
-            f_txt = f"±{floor:.1f} ⚠ below floor"
+            f_txt = "n/a"
+        elif below_floor(s.delta, floor):
+            f_txt = f"±{_trunc1(floor)} ⚠ below floor"
         else:
-            f_txt = f"±{floor:.1f}"
+            f_txt = f"±{_trunc1(floor)}"
+        v = display_verdict(s)
         rows.append(
-            f"| {s.label} | {s.latest*100:.1f}% | {d} | {f_txt} | {icon[s.verdict]} {s.verdict} |"
+            f"| {s.label} | {pct1(s.latest)}% | {d} | {f_txt} | {icon[v]} {v} |"
         )
     return (
-        f"# Latest standings — suite `{SUITE_VERSION}`\n\n"
+        f"# Latest standings, suite `{SUITE_VERSION}`\n\n"
         "_Auto-generated after each scheduled probe. Live chart: "
         "[egnaro9.github.io/model-drift](https://egnaro9.github.io/model-drift/)._\n\n"
+        "Percentages are truncated to one decimal, never rounded up. A move that does not "
+        "clear the model's reportable threshold (the larger of the arithmetic floor and its "
+        "own recent run-to-run spread) is shown as *within noise*, not as a regression.\n\n"
         "**Min detectable** is the smallest movement a run could show: `100 / graded calls`. "
-        "Accuracy is scored over graded calls only — a truncated call leaves the denominator "
-        "rather than counting as wrong — so the floor is not a constant, and a delta beneath "
+        "Accuracy is scored over graded calls only (a truncated call leaves the denominator "
+        "rather than counting as wrong), so the floor is not a constant, and a delta beneath "
         "it is the denominator moving, not the model.\n\n"
         f"**Reliability floor** is {REL_FLOOR}: accuracy from runs below it "
         "is not scored, because a rate limit or outage makes a call absent "
@@ -352,13 +411,91 @@ def regressions(statuses: List[ModelStatus]) -> List[ModelStatus]:
     return out
 
 
+def new_regressions(statuses: List[ModelStatus], series: Optional[dict] = None,
+                    run_stamp: Optional[str] = None) -> List[ModelStatus]:
+    """regressions() that THIS run produced, and nothing else.
+
+    A regression is news exactly once: on the run that wrote the trusted point
+    that regressed. So a model qualifies only when its newest stored point carries
+    this run's stamp (the run actually added a point for it) and that point
+    cleared the reliability floor (so it IS the point the standing is computed
+    from). A model that went dark, a manual re-run, or a run that crashed before
+    writing all leave the newest point as it was and alert on nothing. Without a
+    run stamp nothing is new: standings are still rendered, alerts are not.
+    """
+    if not run_stamp or series is None:
+        return []
+    out = []
+    for s in regressions(statuses):
+        raw = series.get(s.id) or []
+        if raw and raw[-1].get("t") == run_stamp and s.observed_qualified is True:
+            out.append(s)
+    return out
+
+
+def event_key(s: ModelStatus, series: dict) -> str:
+    """The identity of one regression event: the model and the stamp of the point
+    that regressed. Issues carry it as a marker, so a closed issue still counts."""
+    raw = series.get(s.id) or []
+    return f"{s.id}@{raw[-1].get('t') if raw else s.when}"
+
+
+def standings_payload(statuses: List[ModelStatus], board_t: Optional[str] = None) -> dict:
+    """The accuracy standings exactly as RESULTS.md states them, as data for the
+    dashboard. The page renders these verdicts instead of computing its own, so
+    the two public surfaces cannot disagree: the floors, the reliability gate and
+    the grading-revision baseline are decided once, here."""
+    rows = []
+    for s in statuses:
+        floor = min_detectable_change(s.graded)
+        rows.append({
+            "id": s.id, "label": s.label, "when": s.when,
+            "acc": s.latest, "acc_text": None if s.latest is None else f"{pct1(s.latest)}%",
+            "delta": s.delta, "delta_text": None if s.delta is None else f"{pts1(s.delta)} pts",
+            "verdict": display_verdict(s) if s.latest is not None else "no-data",
+            "floor_text": None if floor is None else f"±{_trunc1(floor)}",
+        })
+    # board_t is the newest stamp on the board these rows came from. The page
+    # shows these verdicts only when its own copy of the board has the same
+    # newest stamp, so a cached or half-deployed pair never mixes two runs.
+    return {"suite_version": SUITE_VERSION, "source": "dashboard/drift_board.json",
+            "board_t": board_t, "rows": rows}
+
+
+def board_newest_t(series: dict) -> Optional[str]:
+    ts = [p.get("t") for pts in (series or {}).values() for p in (pts or [])
+          if isinstance(p, dict) and isinstance(p.get("t"), str)]
+    return max(ts) if ts else None
+
+
+def standings_json(statuses: List[ModelStatus], board_t: Optional[str] = None) -> str:
+    return json.dumps(standings_payload(statuses, board_t), indent=1, ensure_ascii=False) + "\n"
+
+
+def alert_issue_for(s: ModelStatus, key: str) -> tuple[str, str]:
+    """(title, body) for ONE model's regression event. One issue per model and
+    event, so a second model regressing the same day is its own issue rather
+    than a retitled duplicate of the first, and the hidden marker lets the
+    workflow find the event among closed issues too."""
+    title = f"Drift: {s.label} regressed {pts1(s.delta)} pts ({s.when})"
+    body = "\n".join([
+        "A scheduled probe found a regression against the previous run that clears "
+        "the model's reportable threshold:\n",
+        f"- **{s.label}**: {pts1(s.delta)} pts, now {pct1(s.latest)}%",
+        "\nChart: https://egnaro9.github.io/model-drift/ · A draft writeup is attached "
+        "to the workflow run. Post it if it's worth saying.",
+        f"\n<!-- model-drift-event: {key} -->",
+    ])
+    return title, body
+
+
 def alert_issue(regs: List[ModelStatus]) -> tuple[str, str]:
     """(title, body) for a GitHub issue — the automatic 'go look' trigger."""
     worst = min(regs, key=lambda s: s.delta)
-    title = f"Drift: {len(regs)} model(s) regressed — {worst.label} {worst.delta*100:+.1f} pts"
+    title = f"Drift: {len(regs)} model(s) regressed: {worst.label} {pts1(worst.delta)} pts"
     body = ["A scheduled probe found a regression against the previous run:\n"]
     for s in regs:
-        body.append(f"- **{s.label}**: {s.delta*100:+.1f} pts → now {s.latest*100:.1f}%")
+        body.append(f"- **{s.label}**: {pts1(s.delta)} pts → now {pct1(s.latest)}%")
     body.append("\nChart: https://egnaro9.github.io/model-drift/ · A draft writeup is attached to the "
                 "workflow run. Post it if it's worth saying.")
     return title, "\n".join(body)
@@ -370,22 +507,26 @@ def social_draft(regs: List[ModelStatus], all_statuses: List[ModelStatus]) -> st
     tracked = [s for s in all_statuses if s.latest is not None]
     lines = [
         f"Caught an LLM regression this week with my public drift tracker.\n",
-        f"**{worst.label}** dropped **{worst.delta*100:+.1f} points** on a frozen, "
-        "deterministically-graded suite: same questions, same grader. No model here accepts a "
-        "temperature, so it is the "
-        "model that moved, not the test.\n",
+        f"**{worst.label}** dropped **{pts1(worst.delta)} points** on a frozen, "
+        "deterministically-graded suite: same questions, same grader, so it is the model "
+        "that moved, not the test. The move clears both the arithmetic floor and the "
+        "model's own run-to-run spread.\n",
     ]
     if len(regs) > 1:
-        lines.append("Also down: " + ", ".join(f"{s.label} ({s.delta*100:+.1f})" for s in regs if s is not worst) + ".\n")
+        lines.append("Also down: " + ", ".join(f"{s.label} ({pts1(s.delta)})" for s in regs if s is not worst) + ".\n")
     lines += [
         "Providers ship silent updates; a prompt that worked can quietly get worse with no error. "
-        "So I run a fixed suite against the live models weekly and keep every score.\n",
+        "So I run a fixed suite against the live models daily and keep every score.\n",
         "Live chart + how it works: https://egnaro9.github.io/model-drift/",
         "Code (suite, graders, runner): https://github.com/egnaro9/model-drift",
         "",
         "#LLM #AIEngineering #Evals",
     ]
     return "\n".join(lines)
+
+
+class NotesCorrupt(Exception):
+    """dashboard/notes.json exists but is not a list of notes. Never overwritten."""
 
 
 def append_stub_note(path: str, regs: List[ModelStatus], today: str) -> bool:
@@ -402,31 +543,36 @@ def append_stub_note(path: str, regs: List[ModelStatus], today: str) -> bool:
     stub = {
         "date": today,
         "run_key": run_key,
-        "title": f"Regression: {worst.label} {worst.delta * 100:+.1f} pts",
+        "title": f"Regression: {worst.label} {pts1(worst.delta)} pts",
         "metric": "accuracy",
         "models": [s.id for s in regs],
         "summary": (f"{len(regs)} model(s) regressed against the previous run; worst was "
-                    f"{worst.label} at {worst.delta * 100:+.1f} pts. Auto-logged — "
+                    f"{worst.label} at {pts1(worst.delta)} pts. Auto-logged; "
                     "confirm it's real before writing it up."),
         "body": [{"p": "Auto-logged when the scheduled probe flagged a run-over-run "
                        "regression. Before this becomes a post, check the run log and the "
-                       "Reliability metric — a rate limit or provider outage can look exactly "
+                       "Reliability metric: a rate limit or provider outage can look exactly "
                        "like a regression. If it holds up, the written explanation goes here."}],
         "stub": True,
     }
     p = Path(path)
     try:
         notes = json.loads(p.read_text(encoding="utf-8"))
-        if not isinstance(notes, list):
-            notes = []
-    except (FileNotFoundError, json.JSONDecodeError):
+    except FileNotFoundError:
         notes = []
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+        # Never reset: resetting replaced every hand-written note with one stub,
+        # and the scheduled job committed it.
+        raise NotesCorrupt(f"{path}: {type(e).__name__}: {e}") from None
+    if not isinstance(notes, list) or not all(isinstance(n, dict) for n in notes):
+        raise NotesCorrupt(f"{path}: not a list of note objects")
     if notes and notes[0].get("stub") and notes[0].get("date") == today:
         return False   # newest-first; don't double-log the same day
     if any(n.get("stub") and n.get("run_key") == run_key for n in notes):
         return False   # same runs compared: a frozen standing, not a new event
     notes.insert(0, stub)
-    p.write_text(json.dumps(notes, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    from .fsutil import atomic_write_text
+    atomic_write_text(p, json.dumps(notes, indent=2, ensure_ascii=False) + "\n")
     return True
 
 
@@ -435,68 +581,78 @@ def main(argv: Optional[List[str]] = None) -> int:
     import os
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--api", default=os.environ.get("EVAL_HISTORY_API", "https://erikhill.dev/eval-history"),
-                   help="eval-history base URL, or its static archive (the default). "
-                        "The old eval-history.onrender.com instance is retired.")
+                   help="unused by the offline standings; kept for compatibility")
     p.add_argument("--results", default="RESULTS.md")
+    p.add_argument("--standings", default="dashboard/standings.json",
+                   help="the same standings as data, for the dashboard")
     p.add_argument("--metrics", default="dashboard/drift_board.json",
-                   help="committed time-series file; supplies the graded-call "
-                        "denominator the Min-detectable column needs")
-    p.add_argument("--alert", default=None, help="write issue title+body here if any regression")
+                   help="committed time-series file: the authority for every number")
+    p.add_argument("--run-stamp", default=None,
+                   help="the stamp of the probe run that just finished (run.py prints it "
+                        "as `stamp=` to $GITHUB_OUTPUT). Only points with this stamp can "
+                        "raise an alert; without it, standings are rendered and nothing alerts")
+    p.add_argument("--alert-dir", default=None,
+                   help="write one issue (title, blank line, body) per new regression here")
     p.add_argument("--draft", default=None, help="write a social draft here if any regression")
     p.add_argument("--notes", default=None, help="append a stub Field Note here on a regression")
     args = p.parse_args(argv)
 
-    # The committed rows are the authority for what gets published, not eval-history.
-    # eval-history has no reliability column (run.py never posts one), so a report built
-    # from it cannot apply the trust floor: it published a Google outage as three Gemini
-    # regressions for three weeks while the chart above it, which does apply the floor,
-    # correctly showed nothing. board.statuses_from_series is the single implementation of
-    # that floor; report renders what it returns rather than deriving statuses a second
-    # time. It also supplies `graded`, so the separate metrics join is no longer needed.
-    # Imported here, not at module scope: board imports this module for ModelStatus and
-    # results_md, so a top-level import would be circular.
+    # The committed rows are the authority for what gets published. board.statuses_from_series
+    # is the single implementation of the reliability floor and the grading-revision baseline;
+    # report renders what it returns. Imported here: board imports this module.
     from .board import statuses_from_series
+    from .fsutil import atomic_write_text
+    from .run import BoardCorrupt, load_board
     from pathlib import Path
+    if not Path(args.metrics).exists():
+        raise SystemExit(f"report: {args.metrics} does not exist; it carries the reliability "
+                         f"the trust floor needs, so the standings cannot be rendered without it")
     try:
-        metrics = json.loads(Path(args.metrics).read_text(encoding="utf-8"))
-    except (FileNotFoundError, json.JSONDecodeError) as e:
-        # Previously this degraded to eval-history. It cannot now: the stored rows are the
-        # only place reliability lives, so continuing would publish an unfloored table,
-        # which is the defect. Refuse instead of quietly emitting one.
-        raise SystemExit(f"report: cannot read {args.metrics} ({type(e).__name__}); "
-                         f"it carries the reliability the trust floor needs, so the "
-                         f"standings cannot be rendered without it") from None
-    # statuses_from_series reads the registry as models.json does, so hand it that shape
-    # rather than the Model dataclasses load_registry builds.
+        # The same validation the probe applies before it writes. A board the probe
+        # refused is refused here too, and nothing is rendered, alerted or committed
+        # from it.
+        metrics = load_board(args.metrics)
+    except BoardCorrupt as e:
+        print(f"REFUSED: {e}\n  Nothing was rendered or published from this board.")
+        return 2
     registry = [{"id": m.id, "label": m.label} for m in load_registry()]
-    statuses = statuses_from_series(metrics.get("series") or {}, registry)
-    with open(args.results, "w", encoding="utf-8") as fh:
-        fh.write(results_md(statuses))
-    print(f"wrote {args.results}")
+    series = metrics.get("series") or {}
+    statuses = statuses_from_series(series, registry)
+    atomic_write_text(args.results, results_md(statuses))
+    atomic_write_text(args.standings, standings_json(statuses, board_newest_t(series)))
+    print(f"wrote {args.results} and {args.standings}")
 
-    regs = regressions(statuses)
-    # Signal the workflow (only alert/draft on real news).
+    regs = new_regressions(statuses, series, args.run_stamp)
+    if not args.run_stamp:
+        print("no --run-stamp: standings only, no alert can fire")
     gh_out = os.environ.get("GITHUB_OUTPUT")
     if gh_out:
         with open(gh_out, "a") as fh:
             fh.write(f"regressed={'true' if regs else 'false'}\n")
 
     if regs:
-        print(f"⚠ {len(regs)} regression(s) — writing alert + draft")
-        if args.alert:
-            title, body = alert_issue(regs)
-            with open(args.alert, "w", encoding="utf-8") as fh:
-                fh.write(title + "\n\n" + body)
+        print(f"⚠ {len(regs)} new regression(s): writing one alert per model, and a draft")
+        if args.alert_dir:
+            d = Path(args.alert_dir)
+            d.mkdir(parents=True, exist_ok=True)
+            for i, s in enumerate(regs):
+                title, body = alert_issue_for(s, event_key(s, series))
+                (d / f"{i:02d}.md").write_text(title + "\n\n" + body + "\n", encoding="utf-8")
         if args.draft:
             with open(args.draft, "w", encoding="utf-8") as fh:
                 fh.write(social_draft(regs, statuses))
         if args.notes:
             from datetime import datetime, timezone
             today = datetime.now(timezone.utc).date().isoformat()
-            if append_stub_note(args.notes, regs, today):
-                print(f"logged a stub Field Note to {args.notes}")
+            try:
+                if append_stub_note(args.notes, regs, today):
+                    print(f"logged a stub Field Note to {args.notes}")
+            except NotesCorrupt as e:
+                # The standings above are still right and still get committed; the
+                # notes file is left exactly as it was, and the log says why.
+                print(f"::error::notes not updated, the file was left untouched: {e}")
     else:
-        print("no regressions — standings updated, no alert (news, not schedule)")
+        print("no new regressions: standings updated, no alert (news, not schedule)")
     return 0
 
 

@@ -65,7 +65,7 @@ def test_a_socket_timeout_becomes_a_provider_error(monkeypatch):
     def slow(*a, **k):
         raise TimeoutError("The read operation timed out")
 
-    monkeypatch.setattr(urllib.request, "urlopen", slow)
+    monkeypatch.setattr(providers, "_urlopen", slow)
     with pytest.raises(providers.ProviderError) as e:
         providers._post("https://example.test/v1", {}, {"x": 1})
     assert "TimeoutError" in str(e.value)
@@ -76,11 +76,11 @@ def test_a_malformed_json_body_becomes_a_provider_error(monkeypatch):
     from modeldrift import providers
 
     class R:
-        def read(self): return b"<html>gateway timeout</html>"
+        def read(self, n=-1): return b"<html>gateway timeout</html>"
         def __enter__(self): return self
         def __exit__(self, *a): return False
 
-    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: R())
+    monkeypatch.setattr(providers, "_urlopen", lambda *a, **k: R())
     with pytest.raises(providers.ProviderError):
         providers._post("https://example.test/v1", {}, {"x": 1})
 
@@ -94,7 +94,7 @@ def _http_error(code, body=b"{}", retry_after=None):
 
 
 class _OK:
-    def read(self): return b'{"ok": true}'
+    def read(self, n=-1): return b'{"ok": true}'
     def __enter__(self): return self
     def __exit__(self, *a): return False
 
@@ -112,7 +112,7 @@ def test_post_retries_a_429_then_succeeds(monkeypatch):
             raise _http_error(429, b'{"error":"rate limit"}', retry_after=0)
         return _OK()
 
-    monkeypatch.setattr(urllib.request, "urlopen", flaky)
+    monkeypatch.setattr(providers, "_urlopen", flaky)
     monkeypatch.setattr(providers.time, "sleep", lambda s: None)
     assert providers._post("https://x.test/v1", {}, {"a": 1}) == {"ok": True}
     assert calls["n"] == 2   # errored once, retried, succeeded
@@ -129,7 +129,7 @@ def test_post_does_not_retry_a_deterministic_400(monkeypatch):
         calls["n"] += 1
         raise _http_error(400, b'{"error":"temperature unsupported"}')
 
-    monkeypatch.setattr(urllib.request, "urlopen", bad)
+    monkeypatch.setattr(providers, "_urlopen", bad)
     monkeypatch.setattr(providers.time, "sleep", lambda s: None)
     with pytest.raises(providers.ProviderError):
         providers._post("https://x.test/v1", {}, {"a": 1})

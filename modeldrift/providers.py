@@ -16,17 +16,33 @@ pipeline — probe → grade → store → chart — is testable without spendin
 """
 from __future__ import annotations
 
+import http.client
 import json
+import math
 import os
 import re
+import threading
 import time
 import urllib.error
 import urllib.request
+from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, Iterator, List, Optional
 from urllib.parse import urlsplit
 
 TIMEOUT = 60
+# A HARD bound on one call, from the first byte sent to the last byte read,
+# retries and backoff included. TIMEOUT above is a per-socket-read timeout, which
+# a server dripping one byte every few seconds resets forever; this one is wall
+# clock and cannot be reset by the server.
+CALL_DEADLINE_S = 90.0
+# The longest Retry-After this probe will honour. A provider asking for more is
+# treated as unavailable for this call rather than allowed to stall the run.
+RETRY_AFTER_CAP_S = 10.0
+# Largest response body read from a provider, in bytes. The suite's answers are a
+# few words; even a verbose reasoning model returns well under 100 KB. Reading an
+# unbounded body let one hostile or broken endpoint exhaust the runner's memory.
+MAX_BODY_BYTES = 4 * 1024 * 1024
 # Some providers sit behind Cloudflare and reject urllib's default
 # "Python-urllib/3.x" agent outright (Groq returns 403 code 1010). Identify
 # ourselves like a normal client instead.
@@ -42,10 +58,10 @@ class Model:
     key_env: str       # env var holding the api key
     base_url: Optional[str] = None      # for openai-compatible providers (xAI, Groq, …)
     temperature: Optional[float] = 0.0  # None → omit it (flagships that reject the param)
-    # Presentation + comparison metadata. These used to be duplicated in a hand-kept
-    # array in dashboard/index.html, which meant adding a model here left it tracked
-    # but invisible on the board. The registry is the one source now; the dashboard
-    # and the narrative generator both read it.
+    # Presentation + comparison metadata. The registry is the source of truth. The
+    # dashboard still carries its own MODELS array in dashboard/index.html (it is a
+    # static page with no build step), and tests/test_registry_sync.py fails if that
+    # array and this registry disagree on any model, label, group, tier or colour.
     group: str = ""                     # LEGEND ROW, not the lab: "OpenAI (Groq)" is a
                                         # separate row from "OpenAI" but the same lab.
                                         # Count labs with narrative._lab(), never len(set(group)).
@@ -57,8 +73,79 @@ class Model:
         return self.provider == "mock" or bool(os.environ.get(self.key_env, "").strip())
 
 
+def redact(text: object) -> str:
+    """Remove credentials from text that may leave the run.
+
+    Provider error bodies are untrusted and some endpoints echo the request back,
+    Authorization header included. That text reached the console, every case note
+    and the eval-history database, whose archive is public. Every value of an
+    environment variable that looks like a credential is replaced, and so is
+    anything shaped like a bearer token or a known key format, whether or not it
+    is one of ours.
+    """
+    s = str(text)
+    secrets = sorted({v.strip() for k, v in os.environ.items()
+                      if re.search(r"(KEY|TOKEN|SECRET|PASSWORD|DATABASE_URL)", k)
+                      and len(v.strip()) >= 8}, key=len, reverse=True)
+    for v in secrets:
+        s = s.replace(v, "[REDACTED]")
+    s = re.sub(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{6,}", r"\1 [REDACTED]", s)
+    s = re.sub(r"\b(?:sk|pk|rk|gsk|xai|sk-ant|sk-proj)[-_][A-Za-z0-9_-]{6,}", "[REDACTED]", s)
+    s = re.sub(r"\bAIza[0-9A-Za-z_-]{20,}", "[REDACTED]", s)
+    s = re.sub(r"(?i)((?:api[-_]?key|x-api-key|x-goog-api-key|token|password)[\"']?\s*[:=]\s*[\"']?)[^\s\"',}]{6,}",
+               r"\1[REDACTED]", s)
+    s = re.sub(r"(?i)(postgres(?:ql)?(?:\+\w+)?://)[^\s@/]+@", r"\1[REDACTED]@", s)
+    return s
+
+
 class ProviderError(RuntimeError):
-    pass
+    """Every provider failure. Its message is redacted on construction, so no
+    caller can forget to: the text goes to logs, case notes and the database."""
+
+    def __init__(self, msg: object = "") -> None:
+        super().__init__(redact(msg))
+
+
+class ProviderBlocked(ProviderError):
+    """The provider withheld the answer: a safety or content filter, a structured
+    refusal, or an empty reply. Nothing gradable was delivered, whatever the
+    response shape, so it is never scored as a wrong answer."""
+
+
+class DeadlineExceeded(ProviderError):
+    """The call, the model or the run ran out of wall-clock time."""
+
+
+# The wall-clock deadline of the enclosing budget (a model's or the run's), as a
+# time.monotonic() value, or None. Set with `budget()`; every call honours it.
+_budget_deadline: Optional[float] = None
+
+
+@contextmanager
+def budget(seconds: Optional[float]) -> Iterator[None]:
+    """Bound every call made inside the block by `seconds` of wall clock in total.
+    Nested budgets keep the tighter deadline."""
+    global _budget_deadline
+    prev = _budget_deadline
+    if seconds is not None:
+        d = time.monotonic() + max(0.0, float(seconds))
+        _budget_deadline = d if prev is None else min(prev, d)
+    try:
+        yield
+    finally:
+        _budget_deadline = prev
+
+
+def remaining_budget() -> Optional[float]:
+    """Seconds left in the enclosing budget, or None when there is none."""
+    if _budget_deadline is None:
+        return None
+    return _budget_deadline - time.monotonic()
+
+
+def _call_deadline() -> float:
+    d = time.monotonic() + CALL_DEADLINE_S
+    return d if _budget_deadline is None else min(d, _budget_deadline)
 
 
 def _safe(url: str) -> str:
@@ -83,7 +170,7 @@ _HOST_RPM = {"api.groq.com": 30}
 _last_call: Dict[str, float] = {}
 
 
-def _throttle(url: str) -> None:
+def _throttle(url: str, deadline: Optional[float] = None) -> None:
     """Space calls to a rate-capped host so we don't 429 ourselves. State is
     per-host and module-level, so two models on the same provider share the cap."""
     host = urlsplit(url).hostname or ""
@@ -93,49 +180,178 @@ def _throttle(url: str) -> None:
     min_gap = 60.0 / rpm
     wait = min_gap - (time.monotonic() - _last_call.get(host, 0.0))
     if wait > 0:
+        if deadline is not None and time.monotonic() + wait >= deadline:
+            raise DeadlineExceeded(f"pacing wait of {wait:.1f}s does not fit the deadline")
         time.sleep(wait)
     _last_call[host] = time.monotonic()
 
 
 def _retry_after(err: urllib.error.HTTPError, attempt: int) -> float:
     """How long to wait before a retry: honor the provider's Retry-After header if
-    it sent one (Groq's 429 does), else exponential backoff, both capped."""
+    it sent one (Groq's 429 does), else exponential backoff, both capped.
+
+    The header is untrusted input. "nan", "inf", a negative number or garbage
+    falls back to the backoff instead of reaching time.sleep, where NaN or a
+    negative value raises ValueError and used to kill the whole run.
+    """
     ra = err.headers.get("Retry-After") if err.headers else None
     if ra:
         try:
-            return min(float(ra), 30.0)
+            v = float(str(ra).strip())
         except ValueError:
-            pass
-    return min(2.0 ** attempt, 20.0)
+            v = None
+        if v is not None and math.isfinite(v) and v >= 0:
+            return min(v, RETRY_AFTER_CAP_S)
+    return min(2.0 ** attempt, RETRY_AFTER_CAP_S)
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Never follow a redirect. urllib re-sends the original headers, including
+    Authorization / x-api-key, to whatever host a 3xx names, so a compromised or
+    misconfigured endpoint could collect the key. A provider API that redirects
+    is answered with a ProviderError (the 3xx surfaces as an HTTPError)."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D401
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+def _urlopen(req, timeout=None):
+    """Every provider request goes through here (tests replace it)."""
+    return _OPENER.open(req, timeout=timeout)
+
+
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+def _check_scheme(url: str) -> None:
+    """Only https endpoints (plain http to loopback only, for local stubs). A
+    registry base_url of file://, ftp:// or anything else would let urllib read
+    local files or speak another protocol with a key in the request, and plain
+    http to a remote host sends the key in clear text, so each is refused before
+    any request is built."""
+    parts = urlsplit(url)
+    ok = (parts.scheme == "https" or (parts.scheme == "http" and parts.hostname in _LOOPBACK_HOSTS))
+    if not ok or not parts.hostname or parts.username or parts.password:
+        raise ProviderError(f"refusing non-https or credential-bearing endpoint: {_safe(url)[:120]!r}")
+
+
+def _read_capped(r) -> bytes:
+    """Read at most MAX_BODY_BYTES; a larger body is refused, not truncated."""
+    data = r.read(MAX_BODY_BYTES + 1)
+    if len(data) > MAX_BODY_BYTES:
+        raise ProviderError(f"response body larger than {MAX_BODY_BYTES} bytes, refused")
+    return data
+
+
+def _fetch(req, deadline: float) -> bytes:
+    """Open `req` and read its body, all of it before `deadline` (monotonic) or not
+    at all.
+
+    The work runs on a daemon thread and this waits for it with a wall-clock
+    timeout, which is the only way to bound a call that a server keeps alive by
+    dripping bytes: every socket-level timeout is per read and resets on each one.
+    A call that misses its deadline is abandoned (its thread ends at the next
+    socket timeout or with the process) and reported as a DeadlineExceeded.
+    An HTTP error's body is read on the same thread, under the same deadline.
+    """
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise DeadlineExceeded("no time left in the call deadline or budget")
+    box: dict = {}
+
+    def work() -> None:
+        try:
+            with _urlopen(req, timeout=max(0.05, min(TIMEOUT, remaining))) as r:
+                box["data"] = _read_capped(r)
+        except urllib.error.HTTPError as e:
+            box["etext"] = _error_text(e)
+            box["err"] = e
+        except BaseException as e:            # noqa: BLE001 - re-raised on the caller's thread
+            box["err"] = e
+
+    th = threading.Thread(target=work, name="model-drift-call", daemon=True)
+    th.start()
+    th.join(remaining)
+    if th.is_alive():
+        raise DeadlineExceeded(f"no complete response within {remaining:.0f}s of wall clock")
+    if "err" in box:
+        e = box["err"]
+        if isinstance(e, urllib.error.HTTPError):
+            e.md_text = box.get("etext", "")
+        raise e
+    return box["data"]
+
+
+def _error_text(e: urllib.error.HTTPError) -> str:
+    """The provider's error body, bounded and decoded leniently. An error page in
+    a broken encoding is still an error, not a reason to crash."""
+    try:
+        raw = e.read(64 * 1024) if hasattr(e, "read") else b""
+    except Exception:                      # noqa: BLE001 - diagnostics only
+        raw = b""
+    text = (raw or b"").decode("utf-8", errors="replace")
+    # collapse whitespace: providers pretty-print JSON errors, and the newlines
+    # break the message across log lines exactly when you need to read it
+    return " ".join(text.split())[:300]
+
+
+# Transport failures that urllib does NOT wrap in URLError: a dropped connection
+# mid-response (RemoteDisconnected, IncompleteRead, ConnectionResetError) escapes
+# as http.client or OS errors. They are transient, so they are retried like a 5xx.
+_TRANSIENT_TRANSPORT = (http.client.HTTPException, ConnectionError)
 
 
 def _post(url: str, headers: Dict[str, str], body: dict, *, retries: int = MAX_RETRIES) -> dict:
+    """POST and return the decoded JSON object. EVERY failure, whatever its cause,
+    arrives as a ProviderError: a run is only as reliable as its flakiest endpoint,
+    and anything else escaping here used to kill the whole nightly run."""
+    _check_scheme(url)
     payload = json.dumps(body).encode()
     hdrs = {"User-Agent": USER_AGENT, **headers}
+    deadline = _call_deadline()
+
+    def _sleep_within(seconds: float, why: str) -> None:
+        # Never sleep past the deadline: a wait that cannot finish in time means
+        # this call cannot succeed in time, so it fails now instead of later.
+        if time.monotonic() + seconds >= deadline:
+            raise DeadlineExceeded(f"{why}; a {seconds:.0f}s wait does not fit the call deadline [{_safe(url)}]")
+        time.sleep(seconds)
+
     for attempt in range(retries + 1):
-        _throttle(url)
+        _throttle(url, deadline)
         req = urllib.request.Request(url, data=payload, headers=hdrs, method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
-                return json.loads(r.read().decode())
+            data = _fetch(req, deadline)
+            try:
+                return json.loads(data.decode("utf-8"))
+            except UnicodeDecodeError as e:
+                raise ProviderError(f"response is not valid UTF-8 ({e.reason}) [{_safe(url)}]")
+        except ProviderError:
+            raise
         except urllib.error.HTTPError as e:
-            # collapse whitespace: providers pretty-print JSON errors, and the newlines
-            # break the message across log lines exactly when you need to read it
-            text = " ".join(e.read().decode().split())[:300]
+            text = getattr(e, "md_text", None)
+            text = _error_text(e) if text is None else text
             if e.code in _RETRYABLE and attempt < retries:
-                time.sleep(_retry_after(e, attempt))
+                _sleep_within(_retry_after(e, attempt), f"HTTP {e.code}")
                 continue
             raise ProviderError(f"{e.code}: {text} [{_safe(url)}]")
         except urllib.error.URLError as e:
             raise ProviderError(f"unreachable: {e.reason} [{_safe(url)}]")
+        except _TRANSIENT_TRANSPORT as e:
+            if attempt < retries:
+                _sleep_within(min(2.0 ** attempt, RETRY_AFTER_CAP_S), type(e).__name__)
+                continue
+            raise ProviderError(f"connection failed: {type(e).__name__}: {e} [{_safe(url)}]")
         except (TimeoutError, json.JSONDecodeError) as e:
             # A socket read timeout raises a bare TimeoutError, which is NOT a
             # URLError - so it escaped every handler here, sailed past probe()'s
-            # `except ProviderError`, and killed the whole run. One slow response
-            # from one provider discarded eleven models that had already been
-            # measured. Everything that can go wrong on the wire has to arrive as a
-            # ProviderError, or a run is only as reliable as its flakiest endpoint.
+            # `except ProviderError`, and killed the whole run.
             raise ProviderError(f"{type(e).__name__}: {e} [{_safe(url)}]")
+        except Exception as e:             # noqa: BLE001 - nothing else may escape
+            raise ProviderError(f"{type(e).__name__}: {str(e)[:200]} [{_safe(url)}]")
     raise ProviderError(f"exhausted {retries} retries [{_safe(url)}]")  # unreachable; for type-checkers
 
 
@@ -172,7 +388,7 @@ def _openai_raw(m: Model, prompt: str) -> dict:
 
 
 def _openai(m: Model, prompt: str) -> str:
-    return _openai_raw(m, prompt)["choices"][0]["message"]["content"]
+    return _text_from_raw(m.provider, _openai_raw(m, prompt))
 
 
 def _anthropic_raw(m: Model, prompt: str) -> dict:
@@ -183,7 +399,7 @@ def _anthropic_raw(m: Model, prompt: str) -> dict:
 
 
 def _anthropic(m: Model, prompt: str) -> str:
-    return "".join(b.get("text", "") for b in _anthropic_raw(m, prompt).get("content", []))
+    return _text_from_raw(m.provider, _anthropic_raw(m, prompt))
 
 
 def _gemini_raw(m: Model, prompt: str) -> dict:
@@ -198,8 +414,7 @@ def _gemini_raw(m: Model, prompt: str) -> dict:
 
 
 def _gemini(m: Model, prompt: str) -> str:
-    data = _gemini_raw(m, prompt)
-    return "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"])
+    return _text_from_raw(m.provider, _gemini_raw(m, prompt))
 
 
 # Deterministic mock: knows the suite's right answers, for testing without keys.
@@ -280,28 +495,138 @@ def call_raw(model: Model, prompt: str) -> dict:
 _TRUNCATION_REASONS = {"length", "max_tokens", "max_output_tokens"}
 
 
-def is_truncation(finish_reason: Optional[str]) -> bool:
-    return bool(finish_reason) and finish_reason.strip().lower() in _TRUNCATION_REASONS
+def is_truncation(finish_reason: object) -> bool:
+    return isinstance(finish_reason, str) and finish_reason.strip().lower() in _TRUNCATION_REASONS
 
 
-def _text_from_raw(provider: str, raw: dict) -> str:
+# A response the provider WITHHELD: OpenAI "content_filter", Anthropic "refusal",
+# Gemini "SAFETY" / "RECITATION" / "BLOCKLIST" / "PROHIBITED_CONTENT" / "SPII" and
+# a prompt-level block. Whatever shape carries it (empty string, empty parts, no
+# content, no candidates), it is the same event and is handled the same way: a
+# ProviderBlocked, counted as a refusal and as an undelivered call, never graded.
+_BLOCK_REASONS = {"content_filter", "refusal", "safety", "recitation", "blocklist",
+                  "prohibited_content", "spii", "image_safety", "language"}
+
+
+def is_block(finish_reason: object) -> bool:
+    return isinstance(finish_reason, str) and finish_reason.strip().lower() in _BLOCK_REASONS
+
+
+def _delivered(provider: str, text: str, finish: object) -> str:
+    """The one rule every provider shape goes through once its text is known.
+    A block reason wins over any text; a cut-off reply is the truncation path;
+    an empty reply that was neither is undelivered, not a wrong answer."""
+    if is_block(finish):
+        raise ProviderBlocked(f"{provider} withheld the answer (finish reason {finish!r})"[:200])
+    if is_truncation(finish):
+        return text
+    if not text.strip():
+        raise ProviderBlocked(f"{provider} returned an empty answer (finish reason {finish!r})"[:200])
+    return text
+
+
+def _malformed(provider: str, why: str) -> ProviderError:
+    return ProviderError(f"malformed {provider} response: {why}")
+
+
+def _parts_text(parts: object, provider: str, what: str) -> str:
+    """Join a list of {"text": str} parts. Non-text parts (tool calls, images,
+    thinking blocks without text) contribute nothing; a wrong SHAPE is refused."""
+    if not isinstance(parts, list):
+        raise _malformed(provider, f"{what} is {type(parts).__name__}, expected a list")
+    out = []
+    for p in parts:
+        if not isinstance(p, dict):
+            raise _malformed(provider, f"{what} item is {type(p).__name__}, expected an object")
+        t = p.get("text")
+        if t is None:
+            continue
+        if not isinstance(t, str):
+            raise _malformed(provider, f"{what} text is {type(t).__name__}, expected a string")
+        out.append(t)
+    return "".join(out)
+
+
+def _text_from_raw(provider: str, raw: object) -> str:
+    """The answer text from a provider response, or a ProviderError.
+
+    Every shape this does not recognise is refused as a delivery failure (it rides
+    on reliability, not accuracy), never coerced and never allowed to raise a bare
+    KeyError or TypeError that would take the whole run down with it.
+    """
+    if not isinstance(raw, dict):
+        raise _malformed(provider, f"body is {type(raw).__name__}, expected an object")
     if provider in ("openai", "openai-compatible"):
-        return raw["choices"][0]["message"]["content"]
+        choices = raw.get("choices")
+        if not isinstance(choices, list) or not choices:
+            raise _malformed(provider, "no choices")
+        first = choices[0]
+        if not isinstance(first, dict) or not isinstance(first.get("message"), dict):
+            raise _malformed(provider, "choices[0].message is missing")
+        msg = first["message"]
+        finish = first.get("finish_reason")
+        refusal = msg.get("refusal")
+        if isinstance(refusal, str) and refusal.strip():
+            # OpenAI's structured refusal. A refusal the provider flags as one is
+            # a block, the same event as Anthropic's stop_reason "refusal".
+            raise ProviderBlocked(f"{provider} structured refusal")
+        content = msg.get("content")
+        if isinstance(content, str):
+            return _delivered(provider, content, finish)
+        if isinstance(content, list):
+            return _delivered(provider, _parts_text(content, provider, "message.content"), finish)
+        if content is None:
+            if is_truncation(finish) or is_block(finish):
+                return _delivered(provider, "", finish)
+            raise _malformed(provider, "message.content is null")
+        raise _malformed(provider, f"message.content is {type(content).__name__}")
     if provider == "anthropic":
-        return "".join(b.get("text", "") for b in raw.get("content", []))
+        content = raw.get("content")
+        finish = raw.get("stop_reason")
+        if content is None and (is_truncation(finish) or is_block(finish)):
+            return _delivered(provider, "", finish)
+        return _delivered(provider, _parts_text(content, provider, "content"), finish)
     if provider == "gemini":
-        return "".join(p.get("text", "") for p in raw["candidates"][0]["content"]["parts"])
+        cands = raw.get("candidates")
+        if not isinstance(cands, list) or not cands:
+            fb = raw.get("promptFeedback")
+            why = fb.get("blockReason") if isinstance(fb, dict) else None
+            if why:
+                raise ProviderBlocked(f"gemini blocked the prompt (blockReason={why!r})"[:200])
+            raise _malformed(provider, "no candidates")
+        c0 = cands[0]
+        if not isinstance(c0, dict):
+            raise _malformed(provider, "candidates[0] is not an object")
+        finish = c0.get("finishReason")
+        content = c0.get("content")
+        if content is None:
+            if is_truncation(finish) or is_block(finish):
+                return _delivered(provider, "", finish)
+            raise _malformed(provider, f"candidate has no content (finishReason={finish!r})"[:200])
+        if not isinstance(content, dict):
+            raise _malformed(provider, "candidate content is not an object")
+        parts = content.get("parts")
+        if parts is None:
+            if is_truncation(finish) or is_block(finish):
+                return _delivered(provider, "", finish)   # e.g. MAX_TOKENS before any text
+            raise _malformed(provider, "candidate content has no parts")
+        return _delivered(provider, _parts_text(parts, provider, "content.parts"), finish)
     raise ProviderError(f"unknown provider {provider!r}")
 
 
-def _finish_from_raw(provider: str, raw: dict) -> Optional[str]:
+def _finish_from_raw(provider: str, raw: object) -> Optional[str]:
+    if not isinstance(raw, dict):
+        return None
+    v = None
     if provider in ("openai", "openai-compatible"):
-        return (raw.get("choices") or [{}])[0].get("finish_reason")
-    if provider == "anthropic":
-        return raw.get("stop_reason")
-    if provider == "gemini":
-        return (raw.get("candidates") or [{}])[0].get("finishReason")
-    return None
+        ch = raw.get("choices")
+        v = ch[0].get("finish_reason") if isinstance(ch, list) and ch and isinstance(ch[0], dict) else None
+    elif provider == "anthropic":
+        v = raw.get("stop_reason")
+    elif provider == "gemini":
+        ch = raw.get("candidates")
+        v = ch[0].get("finishReason") if isinstance(ch, list) and ch and isinstance(ch[0], dict) else None
+    return v if isinstance(v, str) else None
 
 
 def call_meta(model: Model, prompt: str, task_id: str = "") -> "tuple[str, Optional[str]]":
@@ -322,15 +647,23 @@ def call_meta(model: Model, prompt: str, task_id: str = "") -> "tuple[str, Optio
 
 
 def _get(url: str, headers: Dict[str, str]) -> dict:
+    _check_scheme(url)
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **headers}, method="GET")
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
-            return json.loads(r.read().decode())
+        data = _fetch(req, _call_deadline())
+        out = json.loads(data.decode("utf-8"))
+    except ProviderError:
+        raise
     except urllib.error.HTTPError as e:
-        body = " ".join(e.read().decode().split())[:300]
-        raise ProviderError(f"{url} -> {e.code}: {body}")
+        text = getattr(e, "md_text", None)
+        raise ProviderError(f"{_safe(url)} -> {e.code}: {_error_text(e) if text is None else text}")
     except urllib.error.URLError as e:
-        raise ProviderError(f"{url} unreachable: {e.reason}")
+        raise ProviderError(f"{_safe(url)} unreachable: {e.reason}")
+    except Exception as e:                 # noqa: BLE001 - nothing else may escape
+        raise ProviderError(f"{_safe(url)} failed: {type(e).__name__}: {str(e)[:200]}")
+    if not isinstance(out, dict):
+        raise ProviderError(f"{_safe(url)} returned {type(out).__name__}, expected an object")
+    return out
 
 
 def list_models(m: Model) -> List[str]:
@@ -343,14 +676,20 @@ def list_models(m: Model) -> List[str]:
     if m.provider == "anthropic":
         d = _get("https://api.anthropic.com/v1/models?limit=100",
                  {"x-api-key": key, "anthropic-version": "2023-06-01"})
-        return [x["id"] for x in d.get("data", [])]
+        return _ids(d.get("data"), "id")
     if m.provider == "gemini":
         d = _get("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200",
                  {"x-goog-api-key": key})
-        return [x["name"].removeprefix("models/") for x in d.get("models", [])]
+        return [i.removeprefix("models/") for i in _ids(d.get("models"), "name")]
     base = (m.base_url or "https://api.openai.com/v1").rstrip("/")
     d = _get(f"{base}/models", {"Authorization": f"Bearer {key}"})
-    return [x["id"] for x in d.get("data", [])]
+    return _ids(d.get("data"), "id")
+
+
+def _ids(items: object, field: str) -> List[str]:
+    if not isinstance(items, list):
+        return []
+    return [x[field] for x in items if isinstance(x, dict) and isinstance(x.get(field), str)]
 
 
 def load_registry(path: Optional[str] = None) -> List[Model]:

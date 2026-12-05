@@ -1,0 +1,10 @@
+{
+ "_comment": "Pinned by tests/test_grader_fingerprint.py. Changing a grader, the answer extraction or the normalisation changes grader_rules_hash; update this file only as a deliberate, reviewed grading revision. grader_hash also covers the Unicode database of the Python that grades (NFKC), pinned here to the probe runner's: runner_python must match track.yml.",
+ "suite_version": "2026-07-v3",
+ "suite_hash": "e76f17b6c56e",
+ "grader_rules_hash": "fec8b478ce16",
+ "runner_python": "3.12",
+ "unidata_version": "15.0.0",
+ "grader_hash": "2fb9ab9596fa",
+ "tasks": 35
+}

@@ -1,6 +1,6 @@
 """Regenerate every derived file from the board.
 
-RESULTS.md and dashboard/narrative.json are pure functions of
+RESULTS.md, dashboard/standings.json and dashboard/narrative.json are pure functions of
 dashboard/drift_board.json and modeldrift/models.json. That matters for more
 than tidiness: it means a merge conflict in either of them has a deterministic
 resolution that is neither side of the conflict.
@@ -21,23 +21,42 @@ from pathlib import Path
 from typing import List, Optional
 
 from .board import results_md_offline
+from .fsutil import atomic_write_text
 from .narrative import narrate
 
 
+def _differs(path: str, text: str) -> bool:
+    p = Path(path)
+    return not p.exists() or p.read_text(encoding="utf-8") != text
+
+
 def rederive(board_path: str, registry_path: str,
-             results_path: str, narrative_path: str) -> List[str]:
-    board = json.loads(Path(board_path).read_text(encoding="utf-8"))
+             results_path: str, narrative_path: str,
+             standings_path: Optional[str] = None) -> List[str]:
+    from .board import statuses_from_series
+    from .report import board_newest_t, standings_json
+    from .run import load_board
+    # Validated exactly as the probe and the report validate it (BoardCorrupt
+    # propagates): nothing is derived from a board that would be refused.
+    board = load_board(board_path)
     registry = json.loads(Path(registry_path).read_text(encoding="utf-8"))
 
     written = []
     results = results_md_offline(board.get("series") or {}, registry)
-    if Path(results_path).read_text(encoding="utf-8") != results:
-        Path(results_path).write_text(results, encoding="utf-8")
+    if _differs(results_path, results):
+        atomic_write_text(results_path, results)
         written.append(results_path)
 
+    if standings_path:
+        series = board.get("series") or {}
+        st = standings_json(statuses_from_series(series, registry), board_newest_t(series))
+        if _differs(standings_path, st):
+            atomic_write_text(standings_path, st)
+            written.append(standings_path)
+
     story = json.dumps(narrate(board, registry), indent=1) + "\n"
-    if Path(narrative_path).read_text(encoding="utf-8") != story:
-        Path(narrative_path).write_text(story, encoding="utf-8")
+    if _differs(narrative_path, story):
+        atomic_write_text(narrative_path, story)
         written.append(narrative_path)
     return written
 
@@ -49,9 +68,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--registry", default="modeldrift/models.json")
     ap.add_argument("--results", default="RESULTS.md")
     ap.add_argument("--narrative", default="dashboard/narrative.json")
+    ap.add_argument("--standings", default="dashboard/standings.json")
     a = ap.parse_args(argv)
 
-    changed = rederive(a.board, a.registry, a.results, a.narrative)
+    from .run import BoardCorrupt
+    try:
+        changed = rederive(a.board, a.registry, a.results, a.narrative, a.standings)
+    except BoardCorrupt as e:
+        print(f"REFUSED: {e}\n  Nothing was derived from this board.")
+        return 2
     if changed:
         print("rederived from the board: " + ", ".join(changed))
     else:

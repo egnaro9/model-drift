@@ -184,6 +184,54 @@ def _nearest_shared_probe(points, runs, window_s):
     return best, run, gap
 
 
+class UpstreamUnreachable(Exception):
+    """The archive could not be reached at all. The ONLY reason the agreement
+    test may skip."""
+
+
+# The archive this repo's committed rows are compared against. Overridable so the
+# comparison can be exercised against a local stub (tests/test_upstream_agreement.py).
+EVAL_HISTORY_ARCHIVE = "https://erikhill.dev/eval-history"
+
+
+def fetch_upstream_runs(api, opener=None):
+    """Every row of the archive's runs.json, validated.
+
+    Unreachable (DNS, refused, timeout, or an HTTP 502, 503 or 504 from a gateway) raises UpstreamUnreachable,
+    which the test turns into a skip. Anything else is NOT unreachability: a 200 that
+    is an HTML error page, invalid JSON, a JSON object where a list belongs, rows that
+    are not objects. Those used to be swallowed into the same skip ("eval-history
+    unreachable (JSONDecodeError)"), so CI stayed green while the archive served
+    garbage. They raise AssertionError now, and the test fails.
+    """
+    import http.client
+    import urllib.error
+    import urllib.request
+    opener = opener or urllib.request.urlopen
+    try:
+        with opener(f"{api}/runs.json", timeout=30) as r:
+            body = r.read()
+    except urllib.error.HTTPError as e:
+        # A server that ANSWERED is reachable. Only a gateway error means the
+        # archive itself could not be reached; 404, 403 or 500 is the archive
+        # being wrong, and that fails the test rather than skipping it.
+        if e.code in (502, 503, 504):
+            raise UpstreamUnreachable(f"HTTP {e.code}") from None
+        raise AssertionError(f"eval-history archive answered HTTP {e.code}") from None
+    except (urllib.error.URLError, TimeoutError, ConnectionError,
+            http.client.HTTPException) as e:
+        raise UpstreamUnreachable(f"{type(e).__name__}: {e}") from None
+    try:
+        rows = json.loads(body)
+    except (UnicodeDecodeError, ValueError) as e:
+        raise AssertionError(f"eval-history archive answered, but not with JSON: {e}") from None
+    assert isinstance(rows, list), (
+        f"eval-history runs.json is a {type(rows).__name__}, expected a list of runs")
+    bad = [i for i, x in enumerate(rows) if not isinstance(x, dict)]
+    assert not bad, f"eval-history runs.json rows {bad[:5]} are not objects"
+    return rows
+
+
 def test_eval_history_agrees_with_the_committed_series():
     """The upstream evaluation record and the committed rows describe the same runs.
 
@@ -198,7 +246,7 @@ def test_eval_history_agrees_with_the_committed_series():
       * model absent upstream     -> skip that model (newly added, never probed).
       * model absent locally      -> skip that model.
       * upstream ahead of commit  -> match the committed point to the upstream row NEAREST
-        IN TIME within 300s, never newest-to-newest and never by calendar date. The probe
+        IN TIME within 4 hours (_WINDOW_S below says why), never newest-to-newest and never by calendar date. The probe
         posts to eval-history immediately and the commit lands afterwards, so upstream is
         routinely a day ahead; comparing the two newest rows reports that ordinary lag as a
         store disagreement. A DATE join has the opposite failure: on a day with two probes
@@ -214,13 +262,13 @@ def test_eval_history_agrees_with_the_committed_series():
 
     # eval-history's hosted instance is retired; the upstream store is now its
     # static archive, which has no query string, so filter runs.json here.
-    api = "https://erikhill.dev/eval-history"
+    import os
+    api = os.environ.get("EVAL_HISTORY_ARCHIVE", EVAL_HISTORY_ARCHIVE)
     metrics, registry = _committed()
     series = metrics["series"]
 
     def _all_upstream():
-        with urllib.request.urlopen(f"{api}/runs.json", timeout=30) as r:
-            return json.loads(r.read())
+        return fetch_upstream_runs(api)
 
     _cache = {}
 
@@ -273,8 +321,10 @@ def test_eval_history_agrees_with_the_committed_series():
 
     try:
         probe = upstream_runs(registry[0]["id"])
-    except Exception as e:                                  # noqa: BLE001 - service, not code
-        pytest.skip(f"eval-history unreachable ({type(e).__name__}); store agreement unchecked")
+    except UpstreamUnreachable as e:
+        # Only a service that could not be reached skips. Garbage from a service that
+        # DID answer raises out of fetch_upstream_runs and fails this test.
+        pytest.skip(f"eval-history unreachable ({e}); store agreement unchecked")
     if not probe and not any(series.get(m["id"]) for m in registry):
         pytest.skip("neither store has any runs yet")
 
@@ -398,20 +448,25 @@ def test_rederive_is_a_pure_function_of_the_board(tmp_path):
     for name in ("RESULTS.md",):
         shutil.copy(ROOT / name, tmp_path / name)
     (tmp_path / "dashboard").mkdir()
-    for name in ("dashboard/drift_board.json", "dashboard/narrative.json"):
+    for name in ("dashboard/drift_board.json", "dashboard/narrative.json",
+                 "dashboard/standings.json"):
         shutil.copy(ROOT / name, tmp_path / name)
 
     args = (str(tmp_path / "dashboard/drift_board.json"),
             str(ROOT / "modeldrift/models.json"),
             str(tmp_path / "RESULTS.md"),
-            str(tmp_path / "dashboard/narrative.json"))
+            str(tmp_path / "dashboard/narrative.json"),
+            str(tmp_path / "dashboard/standings.json"))
     assert rederive(*args) == [], "committed derived files do not match the board"
 
     # Corrupt both renderings the way a bad text merge would, and prove a
     # regeneration restores them exactly.
     (tmp_path / "RESULTS.md").write_text("<<<<<<< HEAD\ngarbage\n", encoding="utf-8")
     (tmp_path / "dashboard/narrative.json").write_text("{}\n", encoding="utf-8")
-    assert len(rederive(*args)) == 2
+    (tmp_path / "dashboard/standings.json").write_text("{}\n", encoding="utf-8")
+    assert len(rederive(*args)) == 3
+    assert ((tmp_path / "dashboard/standings.json").read_text()
+            == (ROOT / "dashboard/standings.json").read_text())
     assert (tmp_path / "RESULTS.md").read_text() == (ROOT / "RESULTS.md").read_text()
     assert ((tmp_path / "dashboard/narrative.json").read_text()
             == (ROOT / "dashboard/narrative.json").read_text())

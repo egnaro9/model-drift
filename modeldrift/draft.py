@@ -10,6 +10,7 @@ Nothing here publishes. It writes a file for review.
 """
 from __future__ import annotations
 
+import json
 import re
 from typing import Dict, List, Optional, Sequence
 
@@ -34,6 +35,29 @@ FRAMING = {
     ABOUT_HARNESS: ("This is a finding about my own harness. The suspect is the "
                     "probe, not the models it measures."),
 }
+
+
+def _yaml(value: object) -> str:
+    """One front matter value, always a quoted scalar. A JSON string is a valid
+    YAML double-quoted scalar, and with ensure_ascii every character outside ASCII
+    is an escape, so no value can open a mapping (`status: published`), start a
+    comment (`x # hidden`), carry a tag (`!!binary`) or end the front matter."""
+    return json.dumps(str(value), ensure_ascii=True)
+
+
+_MD_SPECIAL = re.compile(r"([\\`*_{}\[\]()#+!|~])")
+
+
+def _md(text: object) -> str:
+    """Untrusted text as inert markdown: one line, `&` escaped for HTML, and every
+    character markdown or HTML gives meaning to backslash-escaped, so a table cell
+    cannot add a column (`|`), open a tag (`<img onerror>`) or form a link
+    (`[x](javascript:...)`)."""
+    s = " ".join(str(text).split())
+    # `<` and `>` become entities rather than backslash escapes: a renderer that
+    # passes raw HTML through does not always honour a backslash before a tag.
+    s = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+    return _MD_SPECIAL.sub(r"\\\1", s)
 
 
 def slugify(text: str, limit: int = 60) -> str:
@@ -75,17 +99,18 @@ def render(finding: Finding, statuses: Sequence[ModelStatus],
     title = finding.headline
     lines = [
         "---",
-        f'title: "{title}"',
-        f"date: {run_date}",
-        f"kind: {finding.kind}",
-        f"about: {finding.about}",
-        f"subject: {finding.subject}",
-        f"fingerprint: {finding.fingerprint()}",
-        f"destination: {HOME}/notes/{run_date}-{slugify(title)}/",
+        f"title: {_yaml(title)}",
+        f"date: {_yaml(run_date)}",
+        f"kind: {_yaml(finding.kind)}",
+        f"about: {_yaml(finding.about)}",
+        f"subject: {_yaml(finding.subject)}",
+        f"fingerprint: {_yaml(finding.fingerprint())}",
+        f"destination: {_yaml(f'{HOME}/notes/{run_date}-{slugify(title)}/')}",
+        # Unquoted on purpose: publish.yml flips exactly `status: draft`.
         "status: draft",
         "---",
         "",
-        f"# {title}",
+        f"# {_md(title)}",
         "",
     ]
 
@@ -101,13 +126,13 @@ def render(finding: Finding, statuses: Sequence[ModelStatus],
         "",
         f"On {run_date} my drift tracker ran its frozen suite ({suite_version}) "
         f"against the live models, same questions, same graders. "
-        # NOT "temperature 0". All 18 registry entries carry temperature: null,
-        # because none of these models accept the parameter, so providers.py omits
-        # it for every one. Claiming determinism the suite does not have made the
-        # sampling spread invisible in every regression post this template writes.
-        f"Nothing is pinned: no model here accepts a temperature, so run-to-run "
+        # NOT "temperature 0". Some registry entries reject the parameter and run at
+        # their provider default, and the rest still vary at temperature 0, so
+        # claiming determinism would hide the sampling spread every post rests on.
+        f"Several of these models reject a temperature setting and run at their "
+        f"provider default, and the rest still vary at temperature 0, so run-to-run "
         f"spread is part of the measurement. "
-        f"{finding.headline}.",
+        f"{_md(finding.headline)}.",
         "",
         "## The evidence",
         "",
@@ -115,7 +140,7 @@ def render(finding: Finding, statuses: Sequence[ModelStatus],
         "|---|---|",
     ]
     for row in finding.evidence:
-        lines.append(f"| {row['claim']} | {row['how']} |")
+        lines.append(f"| {_md(row['claim'])} | {_md(row['how'])} |")
 
     lines += ["", "## What stayed green anyway", ""]
     if held:
@@ -195,9 +220,9 @@ def share_text(finding: Finding, url: str) -> str:
     """
     lead = finding.headline
     if finding.about == ABOUT_INFRA:
-        lead = f"{finding.headline} — and that is a billing story, not a model story."
+        lead = f"{finding.headline}, and that is a billing story, not a model story."
     elif finding.about == ABOUT_HARNESS:
-        lead = f"{finding.headline} — which accuses my own harness, not the models."
+        lead = f"{finding.headline}, which accuses my own harness, not the models."
     return (f"{lead}\n\n"
             f"Evidence table and what stayed green anyway: {url}\n\n"
             f"Board: {BOARD}")

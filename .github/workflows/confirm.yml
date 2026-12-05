@@ -35,19 +35,28 @@ on:
 permissions:
   contents: read
 
+# Every `run:` uses bash with pipefail (`bash --noprofile --norc -eo pipefail {0}`).
+# The runner's default is `bash -e {0}`, where `a | grep b` passes when `a` fails.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   confirm:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with: { python-version: "3.12" }
       - run: pip install -e .
 
       - name: Build a registry holding only this model
+        env:
+          MODEL: "${{ inputs.model }}"
         run: |
           set -euo pipefail
-          python - "${{ inputs.model }}" <<'PY'
+          python - "$MODEL" <<'PY'
           import json, pathlib, sys
           want = sys.argv[1]
           reg = json.loads((pathlib.Path("modeldrift") / "models.json").read_text())
@@ -65,9 +74,12 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          MODEL: "${{ inputs.model }}"
+          RUNS: "${{ inputs.runs }}"
+          MOVE_PTS: "${{ inputs.move_pts }}"
         run: |
           set -euo pipefail
-          python - "${{ inputs.model }}" "${{ inputs.runs }}" "${{ inputs.move_pts }}" <<'PY'
+          python - "$MODEL" "$RUNS" "$MOVE_PTS" <<'PY'
           import os, pathlib, sys
           from modeldrift.providers import load_registry
           from modeldrift.run import probe_repeated

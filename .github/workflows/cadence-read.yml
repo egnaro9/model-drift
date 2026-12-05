@@ -23,7 +23,7 @@ name: cadence-read
 # re-read at any time, so they are not at risk and do not belong in a cron.
 #
 # This workflow does not interpret. The verdict against the pre-registration in
-# ~/Desktop/Resume/POSTING_AB_LOG.md is a deliberate human step, so a favourable
+# the private POSTING_AB_LOG.md (kept outside this repository) is a deliberate human step, so a favourable
 # number cannot quietly become a conclusion.
 #
 # Once the test is read out, delete this workflow. Until then WINDOW_DAYS in
@@ -49,12 +49,19 @@ concurrency:
   group: cadence-read
   cancel-in-progress: false
 
+# Every `run:` uses bash with pipefail (`bash --noprofile --norc -eo pipefail {0}`).
+# The runner's default is `bash -e {0}`, where `a | grep b` passes when `a` fails.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   read:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with: { python-version: "3.12" }
       - run: pip install -e ".[dev]"
 
@@ -68,15 +75,17 @@ jobs:
         if: inputs.probe_slug != ''
         env:
           DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
-        run: python tools/cadence_read.py --probe "${{ inputs.probe_slug }}"
+          PROBE_SLUG: "${{ inputs.probe_slug }}"
+        run: python tools/cadence_read.py --probe "$PROBE_SLUG"
 
       - name: Take a reading
         if: inputs.probe_slug == ''
         env:
           DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
+          DRY_RUN_FLAG: ${{ inputs.dry_run == 'true' && '--dry-run' || '' }}
         run: |
           python tools/cadence_read.py \
-            ${{ inputs.dry_run == 'true' && '--dry-run' || '' }}
+            ${DRY_RUN_FLAG:+"$DRY_RUN_FLAG"}
 
       - name: Commit the reading
         if: inputs.dry_run != 'true' && inputs.probe_slug == ''
@@ -90,8 +99,8 @@ jobs:
             echo "no change to commit"
             exit 0
           fi
-          git config user.name  "egnaro9"
-          git config user.email "egnaro9@gmail.com"
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
           git add posts/cadence_test_readings.json
           git commit -m "cadence test: record a reading"
           git push

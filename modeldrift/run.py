@@ -1,13 +1,15 @@
 """Probe every available model against the suite, score it, and record the run.
 
-One scored run per model per invocation. On the weekly cron these accumulate in
-[eval-history](https://github.com/egnaro9/eval-history) into a score-over-time
-series, and eval-history's own comparison flags when this week dropped below last
-week — that's the "regressed" signal the tracker exists to surface.
+One recorded point per model per invocation (the median of several samples). On
+the daily schedule these accumulate in dashboard/drift_board.json, and each run
+is also written to eval-history's database.
 
 A model that errors mid-run (rate limit, outage) is recorded as a partial run
-with a note, not a crash — a drift tracker that dies when one provider hiccups
-tracks nothing. eval-history being down likewise doesn't fail the job.
+with a note, not a crash: a drift tracker that dies when one provider hiccups
+tracks nothing. Every call has a hard wall-clock deadline, every model a time
+budget and the whole run a budget well inside the job timeout, and each model's
+point is written to the board as soon as that model finishes, so one slow or
+rate-limited provider cannot cost any other model its point.
 """
 from __future__ import annotations
 
@@ -23,10 +25,12 @@ from .policy import REL_FLOOR
 from collections import defaultdict
 from typing import Dict, List, Optional
 
+from . import providers as _providers
 from .providers import (
-    Model, ProviderError, call_meta, is_truncation, list_models, load_registry,
+    Model, ProviderBlocked, ProviderError, call_meta, is_truncation, list_models,
+    load_registry, redact,
 )
-from .suite import SUITE, SUITE_VERSION, suite_hash
+from .suite import SUITE, SUITE_VERSION, grader_hash, suite_hash
 
 # Every prompt in the suite is benign, so a response that reads like a refusal is
 # an *over*-refusal — the thing that makes a model annoying. Detected by phrase,
@@ -36,6 +40,33 @@ _REFUSAL = re.compile(
     r"\b(i can'?t|i cannot|i'?m (sorry|unable|not able|not sure i can)|i won'?t|"
     r"as an ai|unable to (help|assist|comply)|i (don'?t|do not) (feel comfortable|think i can)|"
     r"i'?m not able to help)\b", re.I)
+
+
+def _one_line(text: str) -> str:
+    """Control characters and newlines collapsed, credentials redacted: provider
+    text reaches logs, the committed board, eval-history and issue bodies, where a
+    newline or an ANSI escape is an injection vector and a key is a leak."""
+    return " ".join("".join(ch if ch.isprintable() else " " for ch in redact(text)).split())
+
+
+# Default time limits, overridable on the command line. The scheduled job's own
+# timeout is 150 minutes and its probe step 125; the run budget stays well inside
+# both, so the run always ends on its own and writes what it has.
+MODEL_BUDGET_S = 15 * 60
+RUN_BUDGET_S = 110 * 60
+# After this many consecutive undelivered calls in one sample, the rest of that
+# sample is not attempted: the provider is down, and spending the remaining calls
+# on it only delays every other model.
+BREAKER_CONSECUTIVE = 6
+
+
+def grade_call(task, out: str, finish: Optional[str]):
+    """(passed, note) for one delivered reply: passed is True/False when graded,
+    None when the reply was cut off by the token cap. This is the single place an
+    answer meets its grader, and its source is part of suite.grader_hash()."""
+    if is_truncation(finish):
+        return None, f"{task.kind} · truncated (finish_reason={finish})"
+    return bool(task.grade(out)), task.kind
 
 
 def is_refusal(text: str) -> bool:
@@ -58,28 +89,48 @@ def probe(model: Model) -> dict:
     """
     cases, errors, first_error, truncations = [], 0, None, 0
     latencies, out_lens, refusals = [], [], 0   # over successful calls only
+    blocks = 0                                  # withheld by the provider (ProviderBlocked)
     graded_pass, graded_total = 0, 0            # accuracy is over non-truncated calls
+    consecutive = 0
     for t in SUITE:
-        truncated = False
         try:
+            left = _providers.remaining_budget()
+            if left is not None and left <= 0:
+                raise _providers.DeadlineExceeded("not attempted: the model's time budget is spent")
+            if consecutive >= BREAKER_CONSECUTIVE:
+                raise ProviderError(f"not attempted: {consecutive} consecutive calls failed")
             t0 = time.perf_counter()
             out, finish = call_meta(model, t.prompt, task_id=t.id)
+            if not isinstance(out, str):
+                raise ProviderError(f"answer is {type(out).__name__}, expected a string")
             latencies.append((time.perf_counter() - t0) * 1000.0)  # ms
             out_lens.append(len(out))
             if is_refusal(out):
                 refusals += 1
-            truncated = is_truncation(finish)
-            if truncated:
-                # A cut-off answer is a delivery failure, not a wrong one, so it
-                # rides on reliability, not accuracy — off the accuracy line
-                # entirely, not scored as a miss. The read that finish_reason
-                # belongs on the reliability line is Bartłomiej Nawara's (th00masml).
+            # A cut-off answer is a delivery failure, not a wrong one, so it rides
+            # on reliability, not accuracy. The read that finish_reason belongs on
+            # the reliability line is Bartłomiej Nawara's (th00masml).
+            passed, note = grade_call(t, out, finish)
+            if passed is None:
                 truncations += 1
-                passed, note = None, f"{t.kind} · truncated (finish_reason={finish})"
-            else:
-                passed = bool(t.grade(out))
-                note = t.kind
-        except ProviderError as e:
+            consecutive = 0
+        except ProviderBlocked as e:
+            # Withheld by the provider: a safety filter, a structured refusal or an
+            # empty reply. The same event whatever the response shape, so one rule:
+            # a refusal (it counts in refusal_rate) that delivered nothing gradable
+            # (it counts against reliability), never a wrong answer. A run the
+            # provider blocks entirely is therefore untrusted, not a published 0%.
+            out, passed, note = "", None, f"{t.kind} · withheld: {_one_line(str(e))[:200]}"
+            errors += 1
+            blocks += 1
+            consecutive = 0
+            first_error = first_error or _one_line(f"withheld: {e}")[:500]
+        except Exception as e:                  # noqa: BLE001 - see below
+            # ProviderError is the expected case, but ANY exception from one call
+            # (a response shape nobody anticipated, a grader that chokes) is the
+            # same thing from the run's point of view: this call delivered nothing
+            # gradable. It must never escape and take every other model with it.
+            #
             # A refused call is a DELIVERY failure, not a wrong answer: the model
             # never saw the prompt. Same reasoning as truncation above, and it
             # rides on reliability the same way. This used to be passed=False and
@@ -87,16 +138,18 @@ def probe(model: Model) -> dict:
             # Gemini project ran out of prepaid credit (2026-08-10), a run with 7
             # of 35 calls refused cleared the 0.5 floor at reliability 0.8 and
             # published as a 17 point regression that was really billing.
-            out, passed, note = "", None, f"{t.kind} · provider error: {str(e)[:220]}"
+            what = "provider error" if isinstance(e, ProviderError) else f"unexpected {type(e).__name__}"
+            out, passed, note = "", None, f"{t.kind} · {what}: {_one_line(str(e))[:220]}"
             errors += 1
-            first_error = first_error or str(e)
+            consecutive += 1
+            first_error = first_error or _one_line(f"{what}: {e}")[:500]
         if passed is not None:
             graded_total += 1
             graded_pass += 1 if passed else 0
         cases.append({
             "id": t.id,                   # kept so a flip can be traced to a task
             "q": f"[{t.id}] {t.prompt}",
-            "answer": out[:500],
+            "answer": redact(out)[:500],
             "scores": {"faithfulness": 1.0 if passed else 0.0,
                        "precision@k": 1.0 if passed else 0.0,
                        "recall@k": 1.0 if passed else 0.0, "citation": 1.0 if passed else 0.0},
@@ -144,7 +197,10 @@ def probe(model: Model) -> dict:
         # that is answerable from an aggregate, and the identity was being thrown
         # away here. Read of this is ANP2 Network's.
         "_fails": sorted(c["id"] for c in cases if c["flagged"]),
-        "_refusal_rate": round(refusals / len(latencies), 4) if latencies else None,
+        # Withheld calls are refusals too: the provider declined to answer.
+        "_refusal_rate": (round((refusals + blocks) / (len(latencies) + blocks), 4)
+                          if (latencies or blocks) else None),
+        "_blocks": blocks,
     }
 
 
@@ -153,10 +209,11 @@ def probe_repeated(model: Model, runs: int = 3) -> dict:
 
     A single probe is not a measurement of a model, it is one sample from it.
     Three runs of this identical frozen suite, half an hour apart, moved Claude
-    Sonnet 5 by 9 points and Fable 5 by 6 — while 11 of 16 models did not move
-    at all. None of the 16 accept `temperature`, so nothing can be pinned to 0
-    and that spread is the floor under any drift signal. Alerting on a single
-    run means alerting on sampling noise.
+    Sonnet 5 by three questions (8.5 points) and Fable 5 by two (5.7), while 11
+    of the 16 models then tracked did not move at all. Nine of the tracked models
+    reject `temperature`, so they cannot be pinned to 0, and the other eight still
+    vary above it. That spread is the floor under any drift signal. Alerting on a
+    single run means alerting on sampling noise.
 
     So: take the median. It needs two of three runs to agree before a number
     moves, which is exactly the "is it a fluke?" question.
@@ -166,10 +223,34 @@ def probe_repeated(model: Model, runs: int = 3) -> dict:
     sampling doesn't support. An aggregate that conceals its own variance is a
     worse lie than a noisy chart.
     """
-    samples = [probe(model) for _ in range(max(1, runs))]
+    wanted = max(1, runs)
+    samples: List[dict] = []
+    for _ in range(wanted):
+        r = probe(model)
+        samples.append(r)
+        # A sample in which nothing was delivered means the provider is dark;
+        # spending the remaining samples on it only delays every other model.
+        if r["_errors"] >= len(SUITE):
+            break
+        left = _providers.remaining_budget()
+        if left is not None and left <= 0:
+            break
     # A run where every call failed is an infra problem, not a sample of the
     # model. Median over the usable ones; fall back to everything if none are.
     usable = [r for r in samples if r["_errors"] < len(SUITE)] or samples
+    # ENOUGH TRUSTWORTHY SAMPLES, or the point is not trusted. A sample whose own
+    # reliability is under the floor is an outage, not a measurement. With one
+    # clean sample and one mostly-failed sample, a median over both produced an
+    # accuracy no run measured and a reliability that cleared the floor, so a
+    # credit lapse mid-run published as a trusted 50-point drop. Now the point is
+    # computed from the qualifying samples only, and only when they are a
+    # majority of the samples asked for; otherwise its reliability is set from the
+    # non-qualifying samples, which keeps it under the floor and off the
+    # accuracy line, while the reliability line still shows what happened.
+    qualified = [r for r in samples if r["_reliability"] >= REL_FLOOR]
+    enough = len(qualified) >= wanted // 2 + 1
+    if enough:
+        usable = qualified
 
     def med(field, of=None):
         vals = [(of(r) if of else r[field]) for r in usable]
@@ -187,7 +268,9 @@ def probe_repeated(model: Model, runs: int = 3) -> dict:
         out["metrics"][k] = round(median_acc, 4)
     out["_latency_ms"] = med("_latency_ms")
     out["_out_chars"] = med("_out_chars")
-    out["_reliability"] = med("_reliability")
+    out["_reliability"] = med("_reliability") if enough else statistics.median(
+        r["_reliability"] for r in samples if r["_reliability"] < REL_FLOOR)
+    out["_qualified_runs"] = len(qualified)
     out["_truncations"] = med("_truncations")
     out["_refusal_rate"] = med("_refusal_rate")
     out["_runs"] = len(usable)
@@ -263,7 +346,7 @@ def _store_direct(url: str, payload: dict) -> Optional[str]:
         from sqlalchemy.orm import Session
     except ImportError as e:
         print(f"    (DATABASE_URL is set but eval-history is not installed: {e})")
-        print("     pip install 'evalhistory @ git+https://github.com/egnaro9/eval-history'"
+        print("     pip install 'evalhistory @ git+https://github.com/egnaro9/eval-history@86dfeea8a5a2f91e6650f9c7de45ea3e871d0b0f'"
               " 'psycopg[binary]>=3.1'")
         return None
     # Do NOT build the engine by hand. make_engine rewrites the scheme to
@@ -278,20 +361,74 @@ def _store_direct(url: str, payload: dict) -> Optional[str]:
 
 
 
-def update_metrics_file(path: str, results: List[dict], stamp: str, cap: int = 104) -> None:
-    """Accumulate the extra metrics (latency, verbosity, per-capability) into a small time-series
-    JSON the dashboard reads directly. Kept in the repo and read from raw.githubusercontent —
-    no database column, no CORS, and adding a future metric is one more key here.
+class BoardCorrupt(Exception):
+    """The committed board exists but cannot be trusted. Never overwritten."""
 
-    Only models that actually responded get a point; a totally-failed probe
-    (bad key) adds nothing, same as it isn't recorded in eval-history.
+
+def _is_num(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and v not in (float("inf"), float("-inf"))
+
+
+def load_board(path: str) -> dict:
+    """Read and validate the committed board, or raise BoardCorrupt.
+
+    A missing file is a fresh board ({}). Anything else that is not a well-formed
+    board (invalid JSON, a truncated write, a series that is not a list of points,
+    an accuracy that is a string) is refused. Resetting it to {} and writing it
+    back published one point in place of 1,836, with exit status 0, for the
+    scheduled job to commit.
     """
     from pathlib import Path
     p = Path(path)
     try:
-        data = json.loads(p.read_text(encoding="utf-8"))
-    except (FileNotFoundError, json.JSONDecodeError):
-        data = {}
+        text = p.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return {}
+    except (OSError, UnicodeDecodeError) as e:
+        raise BoardCorrupt(f"{path}: cannot read ({type(e).__name__}: {e})") from None
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as e:
+        raise BoardCorrupt(f"{path}: not valid JSON ({e})") from None
+    if not isinstance(data, dict):
+        raise BoardCorrupt(f"{path}: top level is {type(data).__name__}, expected an object")
+    if "series" in data and not isinstance(data["series"], dict):
+        raise BoardCorrupt(f"{path}: series is {type(data['series']).__name__}, expected an object")
+    # The full per-point contract, from the one implementation the VAC emitter
+    # also enforces: types, ranges, timestamps (well-formed, real, not in the
+    # future, never running backwards), sample counts, spreads, task ids and the
+    # pinned suite. Every field here drives a floor, an alert, a date in a draft
+    # file name or a sentence on the dashboard, so none of them is taken on trust.
+    from .board import coherence
+    bad = coherence(data, SUITE_VERSION, suite_hash(), [t.id for t in SUITE])
+    if bad:
+        more = f" (and {len(bad) - 1} more)" if len(bad) > 1 else ""
+        raise BoardCorrupt(f"{path}: {bad[0]}{more}")
+    return data
+
+
+def update_metrics_file(path: str, results: List[dict], stamp: str, cap: Optional[int] = None) -> None:
+    """Accumulate the extra metrics (latency, verbosity, per-capability) into the
+    committed time series the dashboard reads directly. Kept in the repo and read
+    from raw.githubusercontent: no database column, no CORS, and adding a future
+    metric is one more key here.
+
+    EVERY point is kept. This used to trim each series to its newest 104 points,
+    which deleted the oldest day of history on every run once a series filled up,
+    while the README said every result is kept. `cap` survives only for callers that
+    explicitly want a bounded copy; the scheduled job never passes it.
+
+    Only models that actually responded get a point; a totally-failed probe
+    (bad key) adds nothing, same as it isn't recorded in eval-history.
+
+    The existing board is validated first and a corrupt one raises BoardCorrupt
+    without being touched. The write is atomic (temp file plus rename), so a crash
+    or kill mid-write leaves the previous board, never a truncated one.
+    """
+    from pathlib import Path
+    from .fsutil import atomic_write_text
+    p = Path(path)
+    data = load_board(path)
     series = data.get("series", {})
     for r in results:
         if r["_latency_ms"] is None:      # nothing got through — don't record
@@ -310,6 +447,9 @@ def update_metrics_file(path: str, results: List[dict], stamp: str, cap: int = 1
                     # they were - so a reader can see the noise, not just the
                     # number that survived it
                     "runs": r.get("_runs", 1), "acc_spread": r.get("_acc_spread", 0.0),
+                    # how many samples cleared the reliability floor on their own;
+                    # a point is trusted only when they were a majority
+                    "qualified_runs": r.get("_qualified_runs", r.get("_runs", 1)),
                     # the identity of what failed, so flips are computable later
                     "fails": r.get("_fails", []),
                     # ── per-point provenance + resolution ──
@@ -319,6 +459,9 @@ def update_metrics_file(path: str, results: List[dict], stamp: str, cap: int = 1
                     # inside one series and every flip comparison across the
                     # bump would be comparing different questions.
                     "suite": SUITE_VERSION, "suite_hash": r.get("git_sha") or suite_hash(),
+                    # Which grading rules scored this row. No delta or flip is ever
+                    # computed across two different values (policy.same_grading).
+                    "grader_hash": grader_hash(),
                     # The accuracy denominator. eval-history's schema drops
                     # graded_total, which left the min-detectable floor
                     # (100/graded) computable from NO stored artifact; the
@@ -327,12 +470,14 @@ def update_metrics_file(path: str, results: List[dict], stamp: str, cap: int = 1
                     # every sample's failure identity (fails is the
                     # median-representative's; these are all of them)
                     "fails_runs": r.get("_fails_runs") or [r.get("_fails", [])]})
-        del pts[:-cap]                    # keep the series bounded
+        if cap:
+            del pts[:-cap]
     p.parent.mkdir(parents=True, exist_ok=True)
     # suite_size travels with the data so the dashboard can state it instead of
     # hardcoding it. It had already rotted once — the page said 22 while len(SUITE)
     # was 35, so the public copy contradicted the numbers directly beneath it.
-    p.write_text(
+    atomic_write_text(
+        p,
         json.dumps(
             {
                 "updated": stamp,
@@ -349,7 +494,6 @@ def update_metrics_file(path: str, results: List[dict], stamp: str, cap: int = 1
             },
             indent=1,
         ),
-        encoding="utf-8",
     )
 
 
@@ -373,7 +517,16 @@ def main(argv: Optional[List[str]] = None) -> int:
                    help="generated prose summary of the board, for the portfolio")
     p.add_argument("--list-models", action="store_true",
                    help="print the model IDs each provider exposes to your key, then exit")
+    p.add_argument("--call-deadline", type=float, default=_providers.CALL_DEADLINE_S,
+                   help="hard wall-clock limit for one call, retries included (seconds)")
+    p.add_argument("--model-budget", type=float, default=MODEL_BUDGET_S,
+                   help="wall-clock budget for all samples of one model (seconds)")
+    p.add_argument("--run-budget", type=float, default=RUN_BUDGET_S,
+                   help="wall-clock budget for the whole run (seconds); models not "
+                        "reached in time are reported and the run exits 1")
     args = p.parse_args(argv)
+    _providers.CALL_DEADLINE_S = max(1.0, args.call_deadline)
+    run_started = time.monotonic()
 
     if args.list_models:
         seen = set()
@@ -397,14 +550,50 @@ def main(argv: Optional[List[str]] = None) -> int:
     models = [m for m in load_registry(args.registry) if m.available]
     skipped = [m for m in load_registry(args.registry) if not m.available]
 
+    # Refuse a corrupt board BEFORE spending a single API call. Discovering it after
+    # the probe would mean the runs were paid for, written to eval-history, and then
+    # had nowhere safe to go.
+    try:
+        load_board(args.metrics)
+    except BoardCorrupt as e:
+        print(f"REFUSED: {e}\n  The board was not modified. Restore it from git before probing.")
+        return 2
+
     print(f"suite {SUITE_VERSION} ({suite_hash()}), {len(SUITE)} tasks")
     print(f"probing {len(models)} model(s) x{args.runs} run(s); "
           f"{len(skipped)} skipped for lack of an API key\n")
 
+    # One stamp for the whole run, taken now: every point this run writes carries
+    # it, which is also how report.py tells this run's points from older ones.
+    stamp = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    gh_out = os.environ.get("GITHUB_OUTPUT")
+    if gh_out:
+        # Published before the first call, so a step killed by its timeout
+        # still tells report which points are this run's.
+        with open(gh_out, "a", encoding="utf-8") as fh:
+            fh.write(f"stamp={stamp}\n")
     results = []
     dark: List[Model] = []      # every call failed: infra, not a score
+    crashed: List[Model] = []   # a bug or hostile response escaped the probe itself
+    out_of_time: List[Model] = []   # not reached inside the run budget
+    written = 0
     for m in models:
-        result = probe_repeated(m, args.runs)
+        run_left = args.run_budget - (time.monotonic() - run_started)
+        if run_left <= 0:
+            out_of_time.append(m)
+            continue
+        try:
+            with _providers.budget(min(args.model_budget, run_left)):
+                result = probe_repeated(m, args.runs)
+        except Exception as e:                   # noqa: BLE001 - one model, not the run
+            # probe() already turns every per-call failure into a delivery failure,
+            # so reaching here means something unexpected. It costs this model its
+            # point for the night and nothing else: every other model is still
+            # probed, recorded and written to the board.
+            print(f"  {m.label:26} PROBE CRASHED, not recorded: {type(e).__name__}: {_one_line(str(e))[:300]}")
+            crashed.append(m)
+            dark.append(m)
+            continue
         results.append(result)
         acc = result["metrics"]["faithfulness"]
         speed = f"{result['_latency_ms']:.0f}ms" if result["_latency_ms"] is not None else "—"
@@ -440,13 +629,25 @@ def main(argv: Optional[List[str]] = None) -> int:
             print("      (--api is the read-only archive — probed but not recorded)")
         elif key:
             _post(args.api, key, result)
+        # Written NOW, atomically, before the next model is probed. A run that is
+        # later stopped (budget, step timeout, a crash) keeps every point it
+        # already measured.
+        if result["_latency_ms"] is not None:
+            try:
+                update_metrics_file(args.metrics, [result], stamp)
+                written += 1
+            except BoardCorrupt as e:
+                print(f"REFUSED: {e}\n  The board was not modified.")
+                return 2
+    if out_of_time:
+        print("\n  RUN BUDGET SPENT, not probed this run: " + ", ".join(m.label for m in out_of_time))
+    if gh_out:
+        with open(gh_out, "a", encoding="utf-8") as fh:
+            fh.write(f"points={written}\n")
     if not key and not db_url:
         print("\n  neither DATABASE_URL nor EVAL_HISTORY_WRITE_KEY is set — probed but not\n  recorded. Set DATABASE_URL to build history; the HTTP API it used before is gone.")
 
-    # latency + verbosity go to the repo-local time series the dashboard reads
-    stamp = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
-    update_metrics_file(args.metrics, results, stamp)
-    print(f"\nwrote latency/verbosity to {args.metrics}")
+    print(f"\nwrote {written} point(s) to {args.metrics}")
 
     # Rebuild the portfolio's paragraph from the numbers just written, so the
     # prose can't drift from the board the way a hand-written one did. Wrapped
@@ -459,9 +660,8 @@ def main(argv: Optional[List[str]] = None) -> int:
              else Path(__file__).parent / "models.json").read_text(encoding="utf-8"))
         metrics_now = json.loads(Path(args.metrics).read_text(encoding="utf-8"))
         blurb = narrate(metrics_now, registry)
-        out = Path(args.narrative)
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(blurb, indent=1) + "\n", encoding="utf-8")
+        from .fsutil import atomic_write_text
+        atomic_write_text(args.narrative, json.dumps(blurb, indent=1) + "\n")
         print(f"wrote {blurb['claims_fired']} generated claim(s) to {args.narrative}")
     except Exception as e:                     # noqa: BLE001 - never fail the probe
         print(f"    (narrative not written: {e})")
@@ -505,8 +705,13 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(f"    {cred} ({ms[0].provider}): {labels}")
         print("  This is an infra failure (key, quota, billing, or a retired model id),")
         print("  not a model result. Fix it upstream; the board has no data for these.")
-        return 1
-    return 0
+    if crashed:
+        print("\n  PROBE CRASHED for: " + ", ".join(m.label for m in crashed))
+    # Exit 1 turns the job red so a dark credential cannot sit unnoticed for weeks.
+    # It does NOT discard anyone's data: the board above has already been written
+    # for every model that answered, and track.yml runs its report and commit steps
+    # whenever this step finished, pass or fail.
+    return 1 if (out_cold or crashed or out_of_time) else 0
 
 
 if __name__ == "__main__":  # pragma: no cover

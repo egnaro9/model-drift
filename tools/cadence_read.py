@@ -144,7 +144,7 @@ def load(path: Path) -> dict:
     if not path.exists():
         return {
             "test": "cadence-2026-09-30-vs-2026-10-02",
-            "pre_registration": ("~/Desktop/Resume/POSTING_AB_LOG.md, section "
+            "pre_registration": ("POSTING_AB_LOG.md (a private log kept outside this repository), section "
                                  "'PRE-REGISTERED: the cadence test', written "
                                  "2026-09-23 before either post existed publicly"),
             "arms": {k: {"slug": v} for k, v in ARMS.items()},

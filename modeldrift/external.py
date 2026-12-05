@@ -48,6 +48,14 @@ class RefusedPayload(Exception):
     """A payload that did not validate. The reason is the message."""
 
 
+# Characters refused in a headline on top of the general rule below. The headline
+# becomes a commit message, a pull request title and a quoted front-matter title.
+# Every workflow passes it through an environment variable, never by expression
+# interpolation, so none of these can execute anything; refusing them anyway means
+# a payload cannot even try, and a quote cannot break the front matter.
+_HEADLINE_FORBIDDEN = frozenset('"`$\\<>')
+
+
 def _text(value: Any, field_name: str, limit: int = MAX_TEXT) -> str:
     if not isinstance(value, str):
         raise RefusedPayload(f"{field_name} is {type(value).__name__}, expected string")
@@ -56,6 +64,27 @@ def _text(value: Any, field_name: str, limit: int = MAX_TEXT) -> str:
         raise RefusedPayload(f"{field_name} is empty")
     if len(v) > limit:
         raise RefusedPayload(f"{field_name} is {len(v)} chars, limit {limit}")
+    # One line of PRINTABLE ASCII. A newline in a field written to $GITHUB_OUTPUT
+    # adds an attacker-chosen output line (it could set `confirmable` or `count`);
+    # control, format and bidi characters (NUL, ESC, zero-width, RLO) hide or
+    # reorder what a reviewer sees; and outside ASCII there is no end of invisible
+    # or look-alike characters (variation selectors, Hangul and Braille fillers,
+    # combining joiners, Cyrillic letters that read as Latin). The instruments that
+    # send findings write plain English, so the field is refused, never stripped:
+    # a payload that needs repairing is a payload that will one day publish
+    # something malformed.
+    for ch in v:
+        if not " " <= ch <= "~":
+            raise RefusedPayload(
+                f"{field_name} contains U+{ord(ch):04X}; only printable ASCII is accepted")
+    return v
+
+
+def _headline(value: Any, field_name: str) -> str:
+    v = _text(value, field_name, 200)
+    bad = sorted({ch for ch in v if ch in _HEADLINE_FORBIDDEN})
+    if bad:
+        raise RefusedPayload(f"{field_name} contains forbidden character(s) {''.join(bad)!r}")
     return v
 
 
@@ -121,7 +150,7 @@ def parse(payload: Any, source: str) -> List[Finding]:
             # Namespaced by source so two instruments cannot collide on a
             # subject, and so a fingerprint says where it came from.
             subject=f"{source}/{_text(item.get('subject'), f'{where}.subject', 120)}",
-            headline=_text(item.get("headline"), f"{where}.headline", 200),
+            headline=_headline(item.get("headline"), f"{where}.headline"),
             run_key=[f"{source}:{k}" for k in keys],
             evidence=evidence,
             when=when,

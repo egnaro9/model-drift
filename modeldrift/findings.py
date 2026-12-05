@@ -27,7 +27,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from .flips import analyze as analyze_flips
 from .policy import REL_FLOOR
-from .report import (ModelStatus, clears_floor, min_detectable_change,
+from .report import (ModelStatus, clears_floor, min_detectable_change, pct1, pts1,
                      reportable_threshold)
 
 # What a finding can be *about*. This is the field that stops a provider outage
@@ -75,7 +75,7 @@ def _pts(delta: Optional[float]) -> str:
     # barred from anything published. The None branch is unreachable from the two
     # callers below, which skip a None delta first, so it says what it means rather
     # than rendering a punctuation mark nobody can search for.
-    return "delta unknown" if delta is None else f"{delta * 100:+.1f} pts"
+    return "delta unknown" if delta is None else f"{pts1(delta)} pts"
 
 
 def _floor_evidence(graded: Optional[int], noise_pts: Optional[float],
@@ -103,6 +103,27 @@ def _floor_evidence(graded: Optional[int], noise_pts: Optional[float],
                              and noise_pts > arith) else "the arithmetic floor"
     parts.append(f"{which} binds at {binding:.2f} pts and the move was {move_pts:.2f}")
     return "; ".join(parts)
+
+
+def _output_value(text: str, limit: int = 200) -> str:
+    """One safe line for $GITHUB_OUTPUT.
+
+    Each line of that file is `name=value`, so a newline inside a value starts a new,
+    attacker-chosen output (a cross-repo headline once could have set `confirmable`).
+    Every character outside printable ASCII becomes a space, runs of whitespace collapse,
+    and shell metacharacters are dropped: the workflows read these values through
+    environment variables, never by expression interpolation into a script, but a
+    value that cannot carry a quote or a `$( )` cannot become a command either way.
+    """
+    out = []
+    for ch in str(text):
+        if not " " <= ch <= "~":
+            out.append(" ")     # outside printable ASCII: never reaches the file
+        elif ch in '"`$\\<>':
+            continue
+        else:
+            out.append(ch)
+    return " ".join("".join(out).split())[:limit]
 
 
 def regressions_and_recoveries(statuses: Sequence[ModelStatus]) -> List[Finding]:
@@ -137,12 +158,12 @@ def regressions_and_recoveries(statuses: Sequence[ModelStatus]) -> List[Finding]
             about=ABOUT_MODELS,
             subject=s.id,
             confirm={"model": s.id, "move_pts": round(move_pts, 3)},
-            headline=f"{s.label} {_pts(s.delta)} to {s.latest * 100:.1f}%",
+            headline=f"{s.label} {_pts(s.delta)} to {pct1(s.latest)}%",
             run_key=[f"{s.id}@{s.when}"],
             when=s.when,
             evidence=[
                 {"claim": f"{s.label} moved {_pts(s.delta)} run over run",
-                 "how": f"latest {s.latest * 100:.1f}% vs previous, dated {s.when}"},
+                 "how": f"latest {pct1(s.latest)}% vs previous, dated {s.when}"},
                 {"claim": "the move is larger than this run could print by accident",
                  "how": _floor_evidence(s.graded, s.noise_pts, move_pts)},
                 {"claim": "the run was not an outage being scored as a score",
@@ -307,13 +328,28 @@ def unseen(findings: Sequence[Finding], ledger_path: str,
     also kept every other finding from being drafted at all. Closing a draft
     unmerged still offers it again, because a closed draft is no longer pending.
     """
+    seen = _read_ledger(ledger_path) | set(pending)
+    return [f for f in findings if f.fingerprint() not in seen]
+
+
+class LedgerCorrupt(RuntimeError):
+    """The drafted-findings ledger exists but is not a JSON list of strings."""
+
+
+def _read_ledger(ledger_path: str) -> set:
+    """The ledger's fingerprints. A missing ledger is empty. A ledger that exists
+    but cannot be read is REFUSED, never treated as empty: reading it as empty
+    re-drafts every finding ever drafted, and writing that back erases the record."""
     try:
         with open(ledger_path, encoding="utf-8") as fh:
-            seen = set(json.load(fh))
-    except (FileNotFoundError, json.JSONDecodeError):
-        seen = set()
-    seen |= set(pending)
-    return [f for f in findings if f.fingerprint() not in seen]
+            data = json.load(fh)
+    except FileNotFoundError:
+        return set()
+    except (OSError, ValueError) as e:
+        raise LedgerCorrupt(f"{ledger_path}: {type(e).__name__}: {e}") from None
+    if not isinstance(data, list) or not all(isinstance(k, str) for k in data):
+        raise LedgerCorrupt(f"{ledger_path}: not a list of fingerprints")
+    return set(data)
 
 
 def pending_fingerprints(pending_dir: Optional[str]) -> Tuple[set, List[str]]:
@@ -345,20 +381,24 @@ def pending_fingerprints(pending_dir: Optional[str]) -> Tuple[set, List[str]]:
 
 
 def record(findings: Sequence[Finding], ledger_path: str) -> None:
-    try:
-        with open(ledger_path, encoding="utf-8") as fh:
-            seen = set(json.load(fh))
-    except (FileNotFoundError, json.JSONDecodeError):
-        seen = set()
+    from .fsutil import atomic_write_text
+    seen = _read_ledger(ledger_path)
     seen.update(f.fingerprint() for f in findings)
-    with open(ledger_path, "w", encoding="utf-8") as fh:
-        json.dump(sorted(seen), fh, indent=1)
-        fh.write("\n")
+    atomic_write_text(ledger_path, json.dumps(sorted(seen), indent=1) + "\n")
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    """Write a draft per unseen finding. Exit 0 always: no finding is not a
-    failure, it is the common and correct outcome of a quiet week."""
+    """Write a draft per unseen finding. Exit 0 when nothing is wrong, including
+    no finding at all: that is the common and correct outcome of a quiet week.
+    Exit 1 only when the ledger is unreadable, which is left untouched."""
+    try:
+        return _main(argv)
+    except LedgerCorrupt as e:
+        print(f"::error::REFUSED: {e}. Nothing was drafted and the ledger was not modified.")
+        return 1
+
+
+def _main(argv: Optional[List[str]] = None) -> int:
     import argparse
     import os
     from pathlib import Path
@@ -479,9 +519,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     # Hand the paths to the workflow so it can open one PR per run.
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
-            fh.write(f"drafts={' '.join(written)}\n")
+            fh.write(f"drafts={' '.join(_output_value(w) for w in written)}\n")
             fh.write(f"count={len(written)}\n")
-            fh.write(f"headline={fresh[0].headline}\n")
+            fh.write(f"headline={_output_value(fresh[0].headline)}\n")
             # WHAT A CONFIRMING RUN CAN TEST, and it is not everything. A score
             # regression can be re-probed and compared against a fresh spread. A task
             # flip or a harness finding cannot: re-running accuracy says nothing about
