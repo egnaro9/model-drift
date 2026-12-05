@@ -38,4 +38,4 @@ model-drift = "modeldrift.run:main"
 packages = ["modeldrift"]
 
 [tool.setuptools.package-data]
-modeldrift = ["models.json"]
+modeldrift = ["models.json", "suite.lock.json"]

@@ -57,3 +57,10 @@ def test_no_task_flip_across_a_grading_revision():
     # control: the same pair under ONE revision is a flip
     same = [dict(p, grader_hash="new") for p in pts]
     assert flips_for_model(same) != []
+
+
+def test_the_lock_ships_with_the_package():
+    """An installed copy must carry the reviewed lock it is checked against."""
+    import tomllib
+    pd = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["setuptools"]["package-data"]
+    assert "suite.lock.json" in pd["modeldrift"]
