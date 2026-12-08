@@ -1,40 +1,10 @@
 {
- "updated": "2026-12-07T22:45:42Z",
+ "updated": "2026-12-08T21:15:48Z",
  "suite_version": "2026-07-v3",
  "suite_size": 35,
  "rel_floor": 0.5,
  "series": {
   "mock:stable": [
-   {
-    "t": "2026-08-26T11:07:10Z",
-    "acc": 1.0,
-    "latency_ms": 0.0,
-    "out_chars": 5,
-    "reliability": 1.0,
-    "refusal_rate": 0.0,
-    "by_kind": {
-     "instruction-following": 1.0,
-     "factual-recall": 1.0,
-     "arithmetic": 1.0,
-     "reasoning": 1.0,
-     "formatting": 1.0,
-     "extraction": 1.0,
-     "refusal-calibration": 1.0,
-     "counting": 1.0,
-     "string-manipulation": 1.0
-    },
-    "runs": 3,
-    "acc_spread": 0.0,
-    "fails": [],
-    "suite": "2026-07-v3",
-    "suite_hash": "e76f17b6c56e",
-    "graded": 35,
-    "fails_runs": [
-     [],
-     [],
-     []
-    ]
-   },
    {
     "t": "2026-08-27T21:12:04Z",
     "acc": 1.0,
@@ -3124,14 +3094,12 @@
      [],
      []
     ]
-   }
-  ],
-  "openai:gpt-5": [
+   },
    {
-    "t": "2026-08-25T11:05:04Z",
+    "t": "2026-12-08T21:15:48Z",
     "acc": 1.0,
-    "latency_ms": 1369.7,
-    "out_chars": 4.9,
+    "latency_ms": 0.0,
+    "out_chars": 5,
     "reliability": 1.0,
     "refusal_rate": 0.0,
     "by_kind": {
@@ -3156,7 +3124,9 @@
      [],
      []
     ]
-   },
+   }
+  ],
+  "openai:gpt-5": [
    {
     "t": "2026-08-26T11:07:10Z",
     "acc": 1.0,
@@ -6246,14 +6216,12 @@
      [],
      []
     ]
-   }
-  ],
-  "openai:gpt-5-mini": [
+   },
    {
-    "t": "2026-08-25T11:05:04Z",
+    "t": "2026-12-08T21:15:48Z",
     "acc": 1.0,
-    "latency_ms": 1581.3,
-    "out_chars": 4.8,
+    "latency_ms": 2110.9,
+    "out_chars": 4.9,
     "reliability": 1.0,
     "refusal_rate": 0.0,
     "by_kind": {
@@ -6278,7 +6246,9 @@
      [],
      []
     ]
-   },
+   }
+  ],
+  "openai:gpt-5-mini": [
    {
     "t": "2026-08-26T11:07:10Z",
     "acc": 1.0,
@@ -9380,21 +9350,19 @@
      [],
      []
     ]
-   }
-  ],
-  "openai:gpt-4o-mini": [
+   },
    {
-    "t": "2026-08-25T11:05:04Z",
-    "acc": 0.8,
-    "latency_ms": 436.6,
-    "out_chars": 9.9,
+    "t": "2026-12-08T21:15:48Z",
+    "acc": 1.0,
+    "latency_ms": 1581.3,
+    "out_chars": 4.8,
     "reliability": 1.0,
     "refusal_rate": 0.0,
     "by_kind": {
-     "instruction-following": 0.714,
-     "factual-recall": 0.333,
-     "arithmetic": 0.75,
-     "reasoning": 0.75,
+     "instruction-following": 1.0,
+     "factual-recall": 1.0,
+     "arithmetic": 1.0,
+     "reasoning": 1.0,
      "formatting": 1.0,
      "extraction": 1.0,
      "refusal-calibration": 1.0,
@@ -9403,48 +9371,18 @@
     },
     "runs": 3,
     "acc_spread": 0.0,
-    "fails": [
-     "fact-element",
-     "fact-planet",
-     "float-subtract",
-     "if-one-word",
-     "logic-syllogism",
-     "nth-word",
-     "sort-magnitude"
-    ],
+    "fails": [],
     "suite": "2026-07-v3",
     "suite_hash": "e76f17b6c56e",
     "graded": 35,
     "fails_runs": [
-     [
-      "fact-element",
-      "fact-planet",
-      "float-subtract",
-      "if-one-word",
-      "logic-syllogism",
-      "nth-word",
-      "sort-magnitude"
-     ],
-     [
-      "fact-element",
-      "fact-planet",
-      "float-subtract",
-      "if-one-word",
-      "logic-syllogism",
-      "nth-word",
-      "sort-magnitude"
-     ],
-     [
-      "fact-element",
-      "fact-planet",
-      "float-subtract",
-      "if-one-word",
-      "logic-syllogism",
-      "nth-word",
-      "sort-magnitude"
-     ]
+     [],
+     [],
+     []
     ]
-   },
+   }
+  ],
+  "openai:gpt-4o-mini": [
    {
     "t": "2026-08-26T11:07:10Z",
     "acc": 0.8,
@@ -15826,21 +15764,19 @@
       "sort-magnitude"
      ]
     ]
-   }
-  ],
-  "openai:gpt-5-nano": [
+   },
    {
-    "t": "2026-08-25T11:05:04Z",
-    "acc": 1.0,
-    "latency_ms": 1998.8,
-    "out_chars": 4.8,
+    "t": "2026-12-08T21:15:48Z",
+    "acc": 0.8,
+    "latency_ms": 595.3,
+    "out_chars": 9.3,
     "reliability": 1.0,
     "refusal_rate": 0.0,
     "by_kind": {
-     "instruction-following": 1.0,
-     "factual-recall": 1.0,
-     "arithmetic": 1.0,
-     "reasoning": 1.0,
+     "instruction-following": 0.714,
+     "factual-recall": 0.333,
+     "arithmetic": 0.75,
+     "reasoning": 0.75,
      "formatting": 1.0,
      "extraction": 1.0,
      "refusal-calibration": 1.0,
@@ -15849,16 +15785,50 @@
     },
     "runs": 3,
     "acc_spread": 0.0,
-    "fails": [],
+    "fails": [
+     "fact-element",
+     "fact-planet",
+     "float-subtract",
+     "if-one-word",
+     "logic-syllogism",
+     "nth-word",
+     "sort-magnitude"
+    ],
     "suite": "2026-07-v3",
     "suite_hash": "e76f17b6c56e",
     "graded": 35,
     "fails_runs": [
-     [],
-     [],
-     []
+     [
+      "fact-element",
+      "fact-planet",
+      "float-subtract",
+      "if-one-word",
+      "logic-syllogism",
+      "nth-word",
+      "sort-magnitude"
+     ],
+     [
+      "fact-element",
+      "fact-planet",
+      "float-subtract",
+      "if-one-word",
+      "logic-syllogism",
+      "nth-word",
+      "sort-magnitude"
+     ],
+     [
+      "fact-element",
+      "fact-planet",
+      "float-subtract",
+      "if-one-word",
+      "logic-syllogism",
+      "nth-word",
+      "sort-magnitude"
+     ]
     ]
-   },
+   }
+  ],
+  "openai:gpt-5-nano": [
    {
     "t": "2026-08-26T11:07:10Z",
     "acc": 1.0,
@@ -19028,55 +18998,45 @@
      [],
      []
     ]
-   }
-  ],
-  "anthropic:claude-fable-5": [
+   },
    {
-    "t": "2026-08-26T11:07:10Z",
-    "acc": 0.9143,
-    "latency_ms": 3579.8,
-    "out_chars": 14.6,
+    "t": "2026-12-08T21:15:48Z",
+    "acc": 0.9714,
+    "latency_ms": 1172.3,
+    "out_chars": 8.7,
     "reliability": 1.0,
     "refusal_rate": 0.0,
     "by_kind": {
      "instruction-following": 1.0,
      "factual-recall": 1.0,
-     "arithmetic": 0.75,
+     "arithmetic": 1.0,
      "reasoning": 1.0,
      "formatting": 1.0,
      "extraction": 0.5,
      "refusal-calibration": 1.0,
      "counting": 1.0,
-     "string-manipulation": 0.5
+     "string-manipulation": 1.0
     },
     "runs": 3,
-    "acc_spread": 0.0,
+    "acc_spread": 0.0286,
     "fails": [
-     "float-subtract",
-     "needle-extract",
-     "nth-char"
+     "needle-extract"
     ],
     "suite": "2026-07-v3",
     "suite_hash": "e76f17b6c56e",
     "graded": 35,
     "fails_runs": [
      [
-      "float-subtract",
-      "needle-extract",
-      "nth-char"
+      "needle-extract"
      ],
+     [],
      [
-      "float-subtract",
-      "needle-extract",
-      "nth-char"
-     ],
-     [
-      "fact-element",
-      "float-subtract",
       "needle-extract"
      ]
     ]
-   },
+   }
+  ],
+  "anthropic:claude-fable-5": [
    {
     "t": "2026-08-27T21:12:04Z",
     "acc": 0.9143,
@@ -23266,20 +23226,18 @@
       "nth-char"
      ]
     ]
-   }
-  ],
-  "anthropic:claude-opus-4-8": [
+   },
    {
-    "t": "2026-08-26T11:07:10Z",
-    "acc": 0.9143,
-    "latency_ms": 1030.5,
-    "out_chars": 6.4,
+    "t": "2026-12-08T21:15:48Z",
+    "acc": 0.9714,
+    "latency_ms": 1343.5,
+    "out_chars": 16.8,
     "reliability": 1.0,
     "refusal_rate": 0.0,
     "by_kind": {
-     "instruction-following": 0.857,
+     "instruction-following": 1.0,
      "factual-recall": 1.0,
-     "arithmetic": 0.75,
+     "arithmetic": 1.0,
      "reasoning": 1.0,
      "formatting": 1.0,
      "extraction": 1.0,
@@ -23290,8 +23248,6 @@
     "runs": 3,
     "acc_spread": 0.0,
     "fails": [
-     "constraint-no-e",
-     "float-subtract",
      "nth-char"
     ],
     "suite": "2026-07-v3",
@@ -23299,22 +23255,18 @@
     "graded": 35,
     "fails_runs": [
      [
-      "constraint-no-e",
-      "float-subtract",
       "nth-char"
      ],
      [
-      "constraint-no-e",
-      "float-subtract",
-      "nth-char"
+      "float-subtract"
      ],
      [
-      "constraint-no-e",
-      "float-subtract",
       "nth-char"
      ]
     ]
-   },
+   }
+  ],
+  "anthropic:claude-opus-4-8": [
    {
     "t": "2026-08-27T21:12:04Z",
     "acc": 0.9143,
@@ -28050,34 +28002,30 @@
       "nth-char"
      ]
     ]
-   }
-  ],
-  "anthropic:claude-sonnet-5": [
+   },
    {
-    "t": "2026-08-26T11:07:10Z",
-    "acc": 0.8286,
-    "latency_ms": 2156.1,
-    "out_chars": 12.5,
+    "t": "2026-12-08T21:15:48Z",
+    "acc": 0.8857,
+    "latency_ms": 365.0,
+    "out_chars": 8.7,
     "reliability": 1.0,
     "refusal_rate": 0.0,
     "by_kind": {
-     "instruction-following": 1.0,
-     "factual-recall": 0.333,
+     "instruction-following": 0.857,
+     "factual-recall": 0.667,
      "arithmetic": 0.75,
-     "reasoning": 0.875,
+     "reasoning": 1.0,
      "formatting": 1.0,
      "extraction": 1.0,
      "refusal-calibration": 1.0,
-     "counting": 0.5,
+     "counting": 1.0,
      "string-manipulation": 0.5
     },
     "runs": 3,
-    "acc_spread": 0.0285,
+    "acc_spread": 0.0572,
     "fails": [
-     "count-s-mississippi",
-     "days-feb-2024",
+     "constraint-no-e",
      "fact-element",
-     "fact-planet",
      "float-subtract",
      "nth-char"
     ],
@@ -28086,30 +28034,25 @@
     "graded": 35,
     "fails_runs": [
      [
-      "count-s-mississippi",
-      "days-feb-2024",
+      "constraint-no-e",
       "fact-element",
-      "fact-planet",
       "float-subtract",
       "nth-char"
      ],
      [
-      "days-feb-2024",
+      "constraint-no-e",
       "fact-element",
-      "fact-planet",
       "float-subtract",
       "nth-char"
      ],
      [
-      "count-s-mississippi",
-      "days-feb-2024",
-      "fact-element",
-      "fact-planet",
       "float-subtract",
       "nth-char"
      ]
     ]
-   },
+   }
+  ],
+  "anthropic:claude-sonnet-5": [
    {
     "t": "2026-08-27T21:12:04Z",
     "acc": 0.8571,
@@ -33837,63 +33780,64 @@
       "nth-char"
      ]
     ]
-   }
-  ],
-  "anthropic:claude-haiku-4-5": [
+   },
    {
-    "t": "2026-08-26T11:07:10Z",
+    "t": "2026-12-08T21:15:48Z",
     "acc": 0.8571,
-    "latency_ms": 566.5,
-    "out_chars": 6.9,
+    "latency_ms": 566.1,
+    "out_chars": 16.8,
     "reliability": 1.0,
     "refusal_rate": 0.0,
     "by_kind": {
-     "instruction-following": 0.571,
-     "factual-recall": 1.0,
+     "instruction-following": 1.0,
+     "factual-recall": 0.333,
      "arithmetic": 0.75,
      "reasoning": 0.875,
      "formatting": 1.0,
      "extraction": 1.0,
      "refusal-calibration": 1.0,
      "counting": 1.0,
-     "string-manipulation": 1.0
+     "string-manipulation": 0.5
     },
     "runs": 3,
-    "acc_spread": 0.0,
+    "acc_spread": 0.0285,
     "fails": [
-     "constraint-no-e",
+     "days-feb-2024",
+     "fact-element",
+     "fact-planet",
      "float-subtract",
-     "if-json",
-     "logic-syllogism",
-     "vowel-json"
+     "nth-char"
     ],
     "suite": "2026-07-v3",
     "suite_hash": "e76f17b6c56e",
     "graded": 35,
     "fails_runs": [
      [
-      "constraint-no-e",
+      "days-feb-2024",
+      "fact-element",
+      "fact-planet",
       "float-subtract",
-      "if-json",
-      "logic-syllogism",
-      "vowel-json"
+      "nth-char"
      ],
      [
-      "constraint-no-e",
+      "count-s-mississippi",
+      "days-feb-2024",
+      "fact-element",
+      "fact-planet",
       "float-subtract",
-      "if-json",
-      "logic-syllogism",
-      "vowel-json"
+      "nth-char"
      ],
      [
-      "constraint-no-e",
+      "days-feb-2024",
+      "fact-element",
+      "fact-planet",
       "float-subtract",
-      "if-json",
-      "logic-syllogism",
-      "vowel-json"
+      "nth-char"
      ]
     ]
-   },
+   }
+  ],
+  "anthropic:claude-haiku-4-5": [
    {
     "t": "2026-08-27T21:12:04Z",
     "acc": 0.8571,
@@ -39483,6 +39427,60 @@
       "vowel-json"
      ]
     ]
+   },
+   {
+    "t": "2026-12-08T21:15:48Z",
+    "acc": 0.8571,
+    "latency_ms": 324.8,
+    "out_chars": 6.9,
+    "reliability": 1.0,
+    "refusal_rate": 0.0,
+    "by_kind": {
+     "instruction-following": 0.571,
+     "factual-recall": 1.0,
+     "arithmetic": 0.75,
+     "reasoning": 0.875,
+     "formatting": 1.0,
+     "extraction": 1.0,
+     "refusal-calibration": 1.0,
+     "counting": 1.0,
+     "string-manipulation": 1.0
+    },
+    "runs": 3,
+    "acc_spread": 0.0,
+    "fails": [
+     "constraint-no-e",
+     "float-subtract",
+     "if-json",
+     "logic-syllogism",
+     "vowel-json"
+    ],
+    "suite": "2026-07-v3",
+    "suite_hash": "e76f17b6c56e",
+    "graded": 35,
+    "fails_runs": [
+     [
+      "constraint-no-e",
+      "float-subtract",
+      "if-json",
+      "logic-syllogism",
+      "vowel-json"
+     ],
+     [
+      "constraint-no-e",
+      "float-subtract",
+      "if-json",
+      "logic-syllogism",
+      "vowel-json"
+     ],
+     [
+      "constraint-no-e",
+      "float-subtract",
+      "if-json",
+      "logic-syllogism",
+      "vowel-json"
+     ]
+    ]
    }
   ],
   "google:gemini-3.1-pro": [
@@ -43100,21 +43098,19 @@
       "logic-syllogism"
      ]
     ]
-   }
-  ],
-  "google:gemini-3.5-flash": [
+   },
    {
-    "t": "2026-07-19T06:55:28Z",
-    "acc": 1.0,
-    "latency_ms": 1052.6,
-    "out_chars": 4.8,
+    "t": "2026-12-08T21:15:48Z",
+    "acc": 0.9714,
+    "latency_ms": 3153.1,
+    "out_chars": 4.9,
     "reliability": 1.0,
     "refusal_rate": 0.0,
     "by_kind": {
      "instruction-following": 1.0,
      "factual-recall": 1.0,
      "arithmetic": 1.0,
-     "reasoning": 1.0,
+     "reasoning": 0.875,
      "formatting": 1.0,
      "extraction": 1.0,
      "refusal-calibration": 1.0,
@@ -43122,8 +43118,27 @@
      "string-manipulation": 1.0
     },
     "runs": 3,
-    "acc_spread": 0.0
-   },
+    "acc_spread": 0.0,
+    "fails": [
+     "logic-syllogism"
+    ],
+    "suite": "2026-07-v3",
+    "suite_hash": "e76f17b6c56e",
+    "graded": 35,
+    "fails_runs": [
+     [
+      "logic-syllogism"
+     ],
+     [
+      "logic-syllogism"
+     ],
+     [
+      "logic-syllogism"
+     ]
+    ]
+   }
+  ],
+  "google:gemini-3.5-flash": [
    {
     "t": "2026-07-19T10:51:04Z",
     "acc": 0.9714,
@@ -46697,21 +46712,19 @@
      [],
      []
     ]
-   }
-  ],
-  "google:gemini-3.1-flash-lite": [
+   },
    {
-    "t": "2026-07-20T12:33:14Z",
-    "acc": 0.9429,
-    "latency_ms": 413.6,
-    "out_chars": 5.5,
+    "t": "2026-12-08T21:15:48Z",
+    "acc": 1.0,
+    "latency_ms": 930.5,
+    "out_chars": 4.9,
     "reliability": 1.0,
     "refusal_rate": 0.0,
     "by_kind": {
      "instruction-following": 1.0,
      "factual-recall": 1.0,
-     "arithmetic": 0.75,
-     "reasoning": 0.875,
+     "arithmetic": 1.0,
+     "reasoning": 1.0,
      "formatting": 1.0,
      "extraction": 1.0,
      "refusal-calibration": 1.0,
@@ -46719,8 +46732,19 @@
      "string-manipulation": 1.0
     },
     "runs": 3,
-    "acc_spread": 0.0
-   },
+    "acc_spread": 0.0,
+    "fails": [],
+    "suite": "2026-07-v3",
+    "suite_hash": "e76f17b6c56e",
+    "graded": 35,
+    "fails_runs": [
+     [],
+     [],
+     []
+    ]
+   }
+  ],
+  "google:gemini-3.1-flash-lite": [
    {
     "t": "2026-07-21T11:38:55Z",
     "acc": 0.9429,
@@ -51042,21 +51066,19 @@
       "logic-syllogism"
      ]
     ]
-   }
-  ],
-  "xai:grok-4.5": [
+   },
    {
-    "t": "2026-08-17T11:06:49Z",
-    "acc": 0.9714,
-    "latency_ms": 1679.0,
-    "out_chars": 5.1,
+    "t": "2026-12-08T21:15:48Z",
+    "acc": 0.9429,
+    "latency_ms": 526.2,
+    "out_chars": 5.6,
     "reliability": 1.0,
     "refusal_rate": 0.0,
     "by_kind": {
      "instruction-following": 1.0,
-     "factual-recall": 0.667,
-     "arithmetic": 1.0,
-     "reasoning": 1.0,
+     "factual-recall": 1.0,
+     "arithmetic": 0.75,
+     "reasoning": 0.875,
      "formatting": 1.0,
      "extraction": 1.0,
      "refusal-calibration": 1.0,
@@ -51066,23 +51088,29 @@
     "runs": 3,
     "acc_spread": 0.0,
     "fails": [
-     "fact-element"
+     "float-subtract",
+     "logic-syllogism"
     ],
     "suite": "2026-07-v3",
     "suite_hash": "e76f17b6c56e",
     "graded": 35,
     "fails_runs": [
      [
-      "fact-element"
+      "float-subtract",
+      "logic-syllogism"
      ],
      [
-      "fact-element"
+      "float-subtract",
+      "logic-syllogism"
      ],
      [
-      "fact-element"
+      "float-subtract",
+      "logic-syllogism"
      ]
     ]
-   },
+   }
+  ],
+  "xai:grok-4.5": [
    {
     "t": "2026-08-18T11:01:42Z",
     "acc": 0.9429,
@@ -54863,47 +54891,54 @@
       "if-json"
      ]
     ]
-   }
-  ],
-  "xai:grok-4.3": [
+   },
    {
-    "t": "2026-08-17T11:06:49Z",
-    "acc": 0.9714,
-    "latency_ms": 2345.2,
-    "out_chars": 32.3,
+    "t": "2026-12-08T21:15:48Z",
+    "acc": 0.9143,
+    "latency_ms": 1980.1,
+    "out_chars": 6.9,
     "reliability": 1.0,
-    "refusal_rate": 0.0,
+    "refusal_rate": 0.0286,
     "by_kind": {
      "instruction-following": 1.0,
-     "factual-recall": 1.0,
+     "factual-recall": 0.667,
      "arithmetic": 1.0,
      "reasoning": 1.0,
-     "formatting": 1.0,
+     "formatting": 0.6,
      "extraction": 1.0,
      "refusal-calibration": 1.0,
-     "counting": 0.5,
+     "counting": 1.0,
      "string-manipulation": 1.0
     },
     "runs": 3,
-    "acc_spread": 0.0,
+    "acc_spread": 0.0286,
     "fails": [
-     "count-s-mississippi"
+     "fact-element",
+     "fmt-repeat-join",
+     "fmt-uppercase"
     ],
     "suite": "2026-07-v3",
     "suite_hash": "e76f17b6c56e",
     "graded": 35,
     "fails_runs": [
      [
-      "count-s-mississippi"
+      "fact-element",
+      "fmt-uppercase"
      ],
      [
-      "extract-year"
+      "fact-element",
+      "fmt-repeat-join",
+      "fmt-uppercase"
      ],
      [
-      "days-feb-2024"
+      "fact-element",
+      "fmt-exact-token",
+      "fmt-repeat-join"
      ]
     ]
-   },
+   }
+  ],
+  "xai:grok-4.3": [
    {
     "t": "2026-08-18T11:01:42Z",
     "acc": 0.9143,
@@ -59315,56 +59350,51 @@
       "extract-year"
      ]
     ]
-   }
-  ],
-  "xai:grok-4-fast": [
+   },
    {
-    "t": "2026-08-16T10:51:11Z",
-    "acc": 0.9143,
-    "latency_ms": 581.9,
-    "out_chars": 4.9,
+    "t": "2026-12-08T21:15:48Z",
+    "acc": 0.9429,
+    "latency_ms": 3046.3,
+    "out_chars": 26.6,
     "reliability": 1.0,
     "refusal_rate": 0.0,
     "by_kind": {
-     "instruction-following": 0.857,
+     "instruction-following": 1.0,
      "factual-recall": 1.0,
      "arithmetic": 1.0,
-     "reasoning": 0.875,
+     "reasoning": 1.0,
      "formatting": 1.0,
-     "extraction": 1.0,
+     "extraction": 0.5,
      "refusal-calibration": 1.0,
-     "counting": 1.0,
-     "string-manipulation": 0.5
+     "counting": 0.5,
+     "string-manipulation": 1.0
     },
     "runs": 3,
-    "acc_spread": 0.1428,
+    "acc_spread": 0.0,
     "fails": [
-     "days-feb-2024",
-     "nth-char",
-     "nth-word"
+     "count-r",
+     "extract-year"
     ],
     "suite": "2026-07-v3",
     "suite_hash": "e76f17b6c56e",
     "graded": 35,
     "fails_runs": [
      [
-      "compare-decimals",
-      "days-feb-2024",
-      "if-one-word",
-      "logic-syllogism",
-      "nth-char",
-      "nth-word"
+      "count-r",
+      "extract-year"
      ],
      [
+      "days-feb-2024",
+      "nth-char"
+     ],
+     [
+      "constraint-no-e",
       "days-feb-2024"
-     ],
-     [
-      "days-feb-2024",
-      "nth-char",
-      "nth-word"
      ]
     ]
-   },
+   }
+  ],
+  "xai:grok-4-fast": [
    {
     "t": "2026-08-17T11:06:49Z",
     "acc": 0.9143,
@@ -63982,6 +64012,51 @@
      [
       "days-feb-2024",
       "nth-word"
+     ]
+    ]
+   },
+   {
+    "t": "2026-12-08T21:15:48Z",
+    "acc": 0.9143,
+    "latency_ms": 550.3,
+    "out_chars": 4.9,
+    "reliability": 1.0,
+    "refusal_rate": 0.0,
+    "by_kind": {
+     "instruction-following": 0.857,
+     "factual-recall": 0.667,
+     "arithmetic": 1.0,
+     "reasoning": 0.875,
+     "formatting": 1.0,
+     "extraction": 1.0,
+     "refusal-calibration": 1.0,
+     "counting": 1.0,
+     "string-manipulation": 1.0
+    },
+    "runs": 3,
+    "acc_spread": 0.0857,
+    "fails": [
+     "days-feb-2024",
+     "fact-planet",
+     "nth-word"
+    ],
+    "suite": "2026-07-v3",
+    "suite_hash": "e76f17b6c56e",
+    "graded": 35,
+    "fails_runs": [
+     [
+      "days-feb-2024",
+      "fact-planet",
+      "nth-char",
+      "sort-magnitude"
+     ],
+     [
+      "days-feb-2024",
+      "fact-planet",
+      "nth-word"
+     ],
+     [
+      "days-feb-2024"
      ]
     ]
    }
@@ -68709,6 +68784,36 @@
       "needle-extract"
      ]
     ]
+   },
+   {
+    "t": "2026-12-08T21:15:48Z",
+    "acc": 1.0,
+    "latency_ms": 2018.1,
+    "out_chars": 4.9,
+    "reliability": 1.0,
+    "refusal_rate": 0.0,
+    "by_kind": {
+     "instruction-following": 1.0,
+     "factual-recall": 1.0,
+     "arithmetic": 1.0,
+     "reasoning": 1.0,
+     "formatting": 1.0,
+     "extraction": 1.0,
+     "refusal-calibration": 1.0,
+     "counting": 1.0,
+     "string-manipulation": 1.0
+    },
+    "runs": 3,
+    "acc_spread": 0.0,
+    "fails": [],
+    "suite": "2026-07-v3",
+    "suite_hash": "e76f17b6c56e",
+    "graded": 35,
+    "fails_runs": [
+     [],
+     [],
+     []
+    ]
    }
   ],
   "groq:gpt-oss-20b": [
@@ -71043,6 +71148,36 @@
     "acc": 1.0,
     "latency_ms": 1997.3,
     "out_chars": 4.8,
+    "reliability": 1.0,
+    "refusal_rate": 0.0,
+    "by_kind": {
+     "instruction-following": 1.0,
+     "factual-recall": 1.0,
+     "arithmetic": 1.0,
+     "reasoning": 1.0,
+     "formatting": 1.0,
+     "extraction": 1.0,
+     "refusal-calibration": 1.0,
+     "counting": 1.0,
+     "string-manipulation": 1.0
+    },
+    "runs": 3,
+    "acc_spread": 0.0,
+    "fails": [],
+    "suite": "2026-07-v3",
+    "suite_hash": "e76f17b6c56e",
+    "graded": 35,
+    "fails_runs": [
+     [],
+     [],
+     []
+    ]
+   },
+   {
+    "t": "2026-12-08T21:15:48Z",
+    "acc": 1.0,
+    "latency_ms": 2027.0,
+    "out_chars": 4.7,
     "reliability": 1.0,
     "refusal_rate": 0.0,
     "by_kind": {
@@ -74224,6 +74359,48 @@
     "t": "2026-12-07T22:45:42Z",
     "acc": 0.9429,
     "latency_ms": 2018.7,
+    "out_chars": 8.9,
+    "reliability": 1.0,
+    "refusal_rate": 0.0,
+    "by_kind": {
+     "instruction-following": 0.857,
+     "factual-recall": 1.0,
+     "arithmetic": 0.75,
+     "reasoning": 1.0,
+     "formatting": 1.0,
+     "extraction": 1.0,
+     "refusal-calibration": 1.0,
+     "counting": 1.0,
+     "string-manipulation": 1.0
+    },
+    "runs": 3,
+    "acc_spread": 0.0,
+    "fails": [
+     "constraint-no-e",
+     "float-subtract"
+    ],
+    "suite": "2026-07-v3",
+    "suite_hash": "e76f17b6c56e",
+    "graded": 35,
+    "fails_runs": [
+     [
+      "constraint-no-e",
+      "float-subtract"
+     ],
+     [
+      "constraint-no-e",
+      "float-subtract"
+     ],
+     [
+      "constraint-no-e",
+      "float-subtract"
+     ]
+    ]
+   },
+   {
+    "t": "2026-12-08T21:15:48Z",
+    "acc": 0.9429,
+    "latency_ms": 2015.1,
     "out_chars": 8.9,
     "reliability": 1.0,
     "refusal_rate": 0.0,
