@@ -1,5 +1,15 @@
 [
  {
+  "slug": "2026-12-09-twelve-drafts-three-dead",
+  "file": "2026-12-09-twelve-drafts-three-dead.md",
+  "title": "Twelve drafts, three confirmed, three dead, and the queue behind them",
+  "date": "2026-12-09",
+  "kind": "method",
+  "about": "infrastructure",
+  "subject": "model-drift/confirm-before-draft",
+  "summary": "My drift detector opened twelve draft pull requests in eleven days. Three have since been put through a confirming run. All three died."
+ },
+ {
   "slug": "2026-12-02-the-ledger-counted-its-own-notes",
   "file": "2026-12-02-the-ledger-counted-its-own-notes.md",
   "title": "The ledger counted its own notes as work",

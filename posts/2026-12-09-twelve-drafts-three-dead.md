@@ -6,7 +6,7 @@ about: infrastructure
 subject: model-drift/confirm-before-draft
 fingerprint: method:model-drift/confirm-before-draft:12-drafts-3-dead
 destination: https://erikhill.dev/notes/2026-12-09-twelve-drafts-three-dead/
-status: draft
+status: published
 ---
 
 # Twelve drafts, three confirmed, three dead, and the queue behind them
