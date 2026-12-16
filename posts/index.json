@@ -1,5 +1,15 @@
 [
  {
+  "slug": "2026-12-16-detector-reported-the-stable-models",
+  "file": "2026-12-16-detector-reported-the-stable-models.md",
+  "title": "My instability detector was reporting the stable models",
+  "date": "2026-12-16",
+  "kind": "probe-alarm",
+  "about": "infrastructure",
+  "subject": "model-drift/flips-outage-filter",
+  "summary": "I have a tracker that watches LLMs from five labs against a frozen 35-task suite and flags tasks that change their answer. It had a queue of 55 findings waiting to be written up. Twenty-five were on one model, gemini-3.1-flash-lite, and\u2026"
+ },
+ {
   "slug": "2026-12-09-twelve-drafts-three-dead",
   "file": "2026-12-09-twelve-drafts-three-dead.md",
   "title": "Twelve drafts, three confirmed, three dead, and the queue behind them",
