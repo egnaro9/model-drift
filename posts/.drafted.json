@@ -118,6 +118,7 @@
  "repeat-flip:xai:grok-4.3/if-json:xai:grok-4.3/if-json",
  "repeat-flip:xai:grok-4.3/logic-syllogism:xai:grok-4.3/logic-syllogism",
  "repeat-flip:xai:grok-4.3/nth-char:xai:grok-4.3/nth-char",
+ "repeat-flip:xai:grok-4.3/sort-magnitude:xai:grok-4.3/sort-magnitude",
  "repeat-flip:xai:grok-4.3/vowel-json:xai:grok-4.3/vowel-json",
  "repeat-flip:xai:grok-4.5/count-s-mississippi:xai:grok-4.5/count-s-mississippi",
  "repeat-flip:xai:grok-4.5/fact-capital:xai:grok-4.5/fact-capital",
