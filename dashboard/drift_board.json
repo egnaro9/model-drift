@@ -1,40 +1,10 @@
 {
- "updated": "2026-12-15T06:47:25Z",
+ "updated": "2026-12-16T05:59:53Z",
  "suite_version": "2026-07-v3",
  "suite_size": 35,
  "rel_floor": 0.5,
  "series": {
   "mock:stable": [
-   {
-    "t": "2026-09-02T14:50:41Z",
-    "acc": 1.0,
-    "latency_ms": 0.0,
-    "out_chars": 5,
-    "reliability": 1.0,
-    "refusal_rate": 0.0,
-    "by_kind": {
-     "instruction-following": 1.0,
-     "factual-recall": 1.0,
-     "arithmetic": 1.0,
-     "reasoning": 1.0,
-     "formatting": 1.0,
-     "extraction": 1.0,
-     "refusal-calibration": 1.0,
-     "counting": 1.0,
-     "string-manipulation": 1.0
-    },
-    "runs": 3,
-    "acc_spread": 0.0,
-    "fails": [],
-    "suite": "2026-07-v3",
-    "suite_hash": "e76f17b6c56e",
-    "graded": 35,
-    "fails_runs": [
-     [],
-     [],
-     []
-    ]
-   },
    {
     "t": "2026-09-03T15:36:59Z",
     "acc": 1.0,
@@ -3097,6 +3067,36 @@
    },
    {
     "t": "2026-12-15T06:47:25Z",
+    "acc": 1.0,
+    "latency_ms": 0.0,
+    "out_chars": 5,
+    "reliability": 1.0,
+    "refusal_rate": 0.0,
+    "by_kind": {
+     "instruction-following": 1.0,
+     "factual-recall": 1.0,
+     "arithmetic": 1.0,
+     "reasoning": 1.0,
+     "formatting": 1.0,
+     "extraction": 1.0,
+     "refusal-calibration": 1.0,
+     "counting": 1.0,
+     "string-manipulation": 1.0
+    },
+    "runs": 3,
+    "acc_spread": 0.0,
+    "fails": [],
+    "suite": "2026-07-v3",
+    "suite_hash": "e76f17b6c56e",
+    "graded": 35,
+    "fails_runs": [
+     [],
+     [],
+     []
+    ]
+   },
+   {
+    "t": "2026-12-16T05:59:53Z",
     "acc": 1.0,
     "latency_ms": 0.0,
     "out_chars": 5,
@@ -9385,68 +9385,6 @@
    }
   ],
   "openai:gpt-4o-mini": [
-   {
-    "t": "2026-09-01T15:36:40Z",
-    "acc": 0.8,
-    "latency_ms": 536.7,
-    "out_chars": 9.9,
-    "reliability": 1.0,
-    "refusal_rate": 0.0,
-    "by_kind": {
-     "instruction-following": 0.714,
-     "factual-recall": 0.333,
-     "arithmetic": 0.75,
-     "reasoning": 0.75,
-     "formatting": 1.0,
-     "extraction": 1.0,
-     "refusal-calibration": 1.0,
-     "counting": 1.0,
-     "string-manipulation": 1.0
-    },
-    "runs": 3,
-    "acc_spread": 0.0,
-    "fails": [
-     "fact-element",
-     "fact-planet",
-     "float-subtract",
-     "if-one-word",
-     "logic-syllogism",
-     "nth-word",
-     "sort-magnitude"
-    ],
-    "suite": "2026-07-v3",
-    "suite_hash": "e76f17b6c56e",
-    "graded": 35,
-    "fails_runs": [
-     [
-      "fact-element",
-      "fact-planet",
-      "float-subtract",
-      "if-one-word",
-      "logic-syllogism",
-      "nth-word",
-      "sort-magnitude"
-     ],
-     [
-      "fact-element",
-      "fact-planet",
-      "float-subtract",
-      "if-one-word",
-      "logic-syllogism",
-      "nth-word",
-      "sort-magnitude"
-     ],
-     [
-      "fact-element",
-      "fact-planet",
-      "float-subtract",
-      "if-one-word",
-      "logic-syllogism",
-      "nth-word",
-      "sort-magnitude"
-     ]
-    ]
-   },
    {
     "t": "2026-09-02T14:50:41Z",
     "acc": 0.8,
@@ -15828,6 +15766,68 @@
       "sort-magnitude"
      ]
     ]
+   },
+   {
+    "t": "2026-12-16T05:59:53Z",
+    "acc": 0.8,
+    "latency_ms": 500.1,
+    "out_chars": 9.3,
+    "reliability": 1.0,
+    "refusal_rate": 0.0,
+    "by_kind": {
+     "instruction-following": 0.714,
+     "factual-recall": 0.333,
+     "arithmetic": 0.75,
+     "reasoning": 0.75,
+     "formatting": 1.0,
+     "extraction": 1.0,
+     "refusal-calibration": 1.0,
+     "counting": 1.0,
+     "string-manipulation": 1.0
+    },
+    "runs": 3,
+    "acc_spread": 0.0,
+    "fails": [
+     "fact-element",
+     "fact-planet",
+     "float-subtract",
+     "if-one-word",
+     "logic-syllogism",
+     "nth-word",
+     "sort-magnitude"
+    ],
+    "suite": "2026-07-v3",
+    "suite_hash": "e76f17b6c56e",
+    "graded": 35,
+    "fails_runs": [
+     [
+      "fact-element",
+      "fact-planet",
+      "float-subtract",
+      "if-one-word",
+      "logic-syllogism",
+      "nth-word",
+      "sort-magnitude"
+     ],
+     [
+      "fact-element",
+      "fact-planet",
+      "float-subtract",
+      "if-one-word",
+      "logic-syllogism",
+      "nth-word",
+      "sort-magnitude"
+     ],
+     [
+      "fact-element",
+      "fact-planet",
+      "float-subtract",
+      "if-one-word",
+      "logic-syllogism",
+      "nth-word",
+      "sort-magnitude"
+     ]
+    ]
    }
   ],
   "openai:gpt-5-nano": [
@@ -19039,44 +19039,6 @@
    }
   ],
   "anthropic:claude-fable-5": [
-   {
-    "t": "2026-09-02T14:50:41Z",
-    "acc": 0.9714,
-    "latency_ms": 3568.8,
-    "out_chars": 10.7,
-    "reliability": 1.0,
-    "refusal_rate": 0.0,
-    "by_kind": {
-     "instruction-following": 1.0,
-     "factual-recall": 1.0,
-     "arithmetic": 0.75,
-     "reasoning": 1.0,
-     "formatting": 1.0,
-     "extraction": 1.0,
-     "refusal-calibration": 1.0,
-     "counting": 1.0,
-     "string-manipulation": 1.0
-    },
-    "runs": 3,
-    "acc_spread": 0.0,
-    "fails": [
-     "float-subtract"
-    ],
-    "suite": "2026-07-v3",
-    "suite_hash": "e76f17b6c56e",
-    "graded": 35,
-    "fails_runs": [
-     [
-      "float-subtract"
-     ],
-     [
-      "float-subtract"
-     ],
-     [
-      "float-subtract"
-     ]
-    ]
-   },
    {
     "t": "2026-09-03T15:36:59Z",
     "acc": 0.9429,
@@ -23228,20 +23190,18 @@
       "nth-char"
      ]
     ]
-   }
-  ],
-  "anthropic:claude-opus-4-8": [
+   },
    {
-    "t": "2026-09-02T14:50:41Z",
-    "acc": 0.9143,
-    "latency_ms": 1101.7,
-    "out_chars": 6.5,
+    "t": "2026-12-16T05:59:53Z",
+    "acc": 0.9714,
+    "latency_ms": 2195.5,
+    "out_chars": 14.3,
     "reliability": 1.0,
     "refusal_rate": 0.0,
     "by_kind": {
-     "instruction-following": 0.857,
+     "instruction-following": 1.0,
      "factual-recall": 1.0,
-     "arithmetic": 0.75,
+     "arithmetic": 1.0,
      "reasoning": 1.0,
      "formatting": 1.0,
      "extraction": 1.0,
@@ -23250,10 +23210,8 @@
      "string-manipulation": 0.5
     },
     "runs": 3,
-    "acc_spread": 0.0286,
+    "acc_spread": 0.0857,
     "fails": [
-     "constraint-no-e",
-     "float-subtract",
      "nth-char"
     ],
     "suite": "2026-07-v3",
@@ -23261,21 +23219,18 @@
     "graded": 35,
     "fails_runs": [
      [
-      "constraint-no-e",
-      "float-subtract",
       "nth-char"
      ],
      [
-      "constraint-no-e",
+      "extract-year",
       "float-subtract",
       "nth-char"
      ],
-     [
-      "float-subtract",
-      "nth-char"
-     ]
+     []
     ]
-   },
+   }
+  ],
+  "anthropic:claude-opus-4-8": [
    {
     "t": "2026-09-03T15:36:59Z",
     "acc": 0.9143,
@@ -28015,34 +27970,29 @@
       "nth-char"
      ]
     ]
-   }
-  ],
-  "anthropic:claude-sonnet-5": [
+   },
    {
-    "t": "2026-09-02T14:50:41Z",
-    "acc": 0.8286,
-    "latency_ms": 1938.3,
-    "out_chars": 13.0,
+    "t": "2026-12-16T05:59:53Z",
+    "acc": 0.9143,
+    "latency_ms": 704.5,
+    "out_chars": 6.4,
     "reliability": 1.0,
     "refusal_rate": 0.0,
     "by_kind": {
-     "instruction-following": 1.0,
-     "factual-recall": 0.667,
+     "instruction-following": 0.857,
+     "factual-recall": 1.0,
      "arithmetic": 0.75,
-     "reasoning": 0.875,
+     "reasoning": 1.0,
      "formatting": 1.0,
      "extraction": 1.0,
      "refusal-calibration": 1.0,
-     "counting": 0.0,
+     "counting": 1.0,
      "string-manipulation": 0.5
     },
     "runs": 3,
-    "acc_spread": 0.0285,
+    "acc_spread": 0.0,
     "fails": [
-     "count-r",
-     "count-s-mississippi",
-     "days-feb-2024",
-     "fact-element",
+     "constraint-no-e",
      "float-subtract",
      "nth-char"
     ],
@@ -28051,30 +28001,24 @@
     "graded": 35,
     "fails_runs": [
      [
-      "count-r",
-      "days-feb-2024",
-      "fact-element",
+      "constraint-no-e",
       "float-subtract",
       "nth-char"
      ],
      [
-      "count-r",
-      "count-s-mississippi",
-      "days-feb-2024",
-      "fact-element",
+      "constraint-no-e",
       "float-subtract",
       "nth-char"
      ],
      [
-      "count-s-mississippi",
-      "days-feb-2024",
-      "fact-element",
-      "fact-planet",
+      "constraint-no-e",
       "float-subtract",
       "nth-char"
      ]
     ]
-   },
+   }
+  ],
+  "anthropic:claude-sonnet-5": [
    {
     "t": "2026-09-03T15:36:59Z",
     "acc": 0.8529,
@@ -33793,63 +33737,62 @@
       "nth-char"
      ]
     ]
-   }
-  ],
-  "anthropic:claude-haiku-4-5": [
+   },
    {
-    "t": "2026-09-02T14:50:41Z",
+    "t": "2026-12-16T05:59:53Z",
     "acc": 0.8571,
-    "latency_ms": 579.3,
-    "out_chars": 6.9,
+    "latency_ms": 768.2,
+    "out_chars": 10.1,
     "reliability": 1.0,
     "refusal_rate": 0.0,
     "by_kind": {
-     "instruction-following": 0.571,
-     "factual-recall": 1.0,
+     "instruction-following": 1.0,
+     "factual-recall": 0.333,
      "arithmetic": 0.75,
-     "reasoning": 0.875,
+     "reasoning": 1.0,
      "formatting": 1.0,
      "extraction": 1.0,
      "refusal-calibration": 1.0,
-     "counting": 1.0,
-     "string-manipulation": 1.0
+     "counting": 0.5,
+     "string-manipulation": 0.5
     },
     "runs": 3,
-    "acc_spread": 0.0,
+    "acc_spread": 0.0328,
     "fails": [
-     "constraint-no-e",
+     "count-r",
+     "fact-element",
+     "fact-planet",
      "float-subtract",
-     "if-json",
-     "logic-syllogism",
-     "vowel-json"
+     "nth-char"
     ],
     "suite": "2026-07-v3",
     "suite_hash": "e76f17b6c56e",
     "graded": 35,
     "fails_runs": [
      [
-      "constraint-no-e",
+      "count-s-mississippi",
+      "days-feb-2024",
+      "fact-element",
       "float-subtract",
-      "if-json",
-      "logic-syllogism",
-      "vowel-json"
+      "nth-char"
      ],
      [
-      "constraint-no-e",
+      "days-feb-2024",
+      "fact-element",
       "float-subtract",
-      "if-json",
-      "logic-syllogism",
-      "vowel-json"
+      "nth-char"
      ],
      [
-      "constraint-no-e",
+      "count-r",
+      "fact-element",
+      "fact-planet",
       "float-subtract",
-      "if-json",
-      "logic-syllogism",
-      "vowel-json"
+      "nth-char"
      ]
     ]
-   },
+   }
+  ],
+  "anthropic:claude-haiku-4-5": [
    {
     "t": "2026-09-03T15:36:59Z",
     "acc": 0.8571,
@@ -39439,30 +39382,63 @@
       "vowel-json"
      ]
     ]
-   }
-  ],
-  "google:gemini-3.1-pro": [
+   },
    {
-    "t": "2026-07-21T11:38:55Z",
-    "acc": 0.8857,
-    "latency_ms": 3227.9,
-    "out_chars": 4.5,
-    "reliability": 0.9143,
+    "t": "2026-12-16T05:59:53Z",
+    "acc": 0.8571,
+    "latency_ms": 666.1,
+    "out_chars": 6.9,
+    "reliability": 1.0,
     "refusal_rate": 0.0,
     "by_kind": {
-     "instruction-following": 0.714,
+     "instruction-following": 0.571,
      "factual-recall": 1.0,
-     "arithmetic": 1.0,
+     "arithmetic": 0.75,
      "reasoning": 0.875,
      "formatting": 1.0,
      "extraction": 1.0,
-     "refusal-calibration": 0.5,
+     "refusal-calibration": 1.0,
      "counting": 1.0,
      "string-manipulation": 1.0
     },
     "runs": 3,
-    "acc_spread": 0.0
-   },
+    "acc_spread": 0.0,
+    "fails": [
+     "constraint-no-e",
+     "float-subtract",
+     "if-json",
+     "logic-syllogism",
+     "vowel-json"
+    ],
+    "suite": "2026-07-v3",
+    "suite_hash": "e76f17b6c56e",
+    "graded": 35,
+    "fails_runs": [
+     [
+      "constraint-no-e",
+      "float-subtract",
+      "if-json",
+      "logic-syllogism",
+      "vowel-json"
+     ],
+     [
+      "constraint-no-e",
+      "float-subtract",
+      "if-json",
+      "logic-syllogism",
+      "vowel-json"
+     ],
+     [
+      "constraint-no-e",
+      "float-subtract",
+      "if-json",
+      "logic-syllogism",
+      "vowel-json"
+     ]
+    ]
+   }
+  ],
+  "google:gemini-3.1-pro": [
    {
     "t": "2026-07-22T12:13:21Z",
     "acc": 0.9143,
@@ -43202,13 +43178,11 @@
       "logic-syllogism"
      ]
     ]
-   }
-  ],
-  "google:gemini-3.5-flash": [
+   },
    {
-    "t": "2026-07-25T11:07:02Z",
+    "t": "2026-12-16T05:59:53Z",
     "acc": 0.9714,
-    "latency_ms": 4685.5,
+    "latency_ms": 3052.8,
     "out_chars": 4.9,
     "reliability": 1.0,
     "refusal_rate": 0.0,
@@ -43224,11 +43198,27 @@
      "string-manipulation": 1.0
     },
     "runs": 3,
-    "acc_spread": 0.0286,
+    "acc_spread": 0.0,
     "fails": [
      "logic-syllogism"
+    ],
+    "suite": "2026-07-v3",
+    "suite_hash": "e76f17b6c56e",
+    "graded": 35,
+    "fails_runs": [
+     [
+      "logic-syllogism"
+     ],
+     [
+      "logic-syllogism"
+     ],
+     [
+      "logic-syllogism"
+     ]
     ]
-   },
+   }
+  ],
+  "google:gemini-3.5-flash": [
    {
     "t": "2026-07-26T11:12:35Z",
     "acc": 1.0,
@@ -46862,21 +46852,19 @@
      [],
      []
     ]
-   }
-  ],
-  "google:gemini-3.1-flash-lite": [
+   },
    {
-    "t": "2026-07-27T13:15:08Z",
-    "acc": 0.9429,
-    "latency_ms": 5346.4,
-    "out_chars": 5.5,
+    "t": "2026-12-16T05:59:53Z",
+    "acc": 1.0,
+    "latency_ms": 1604.2,
+    "out_chars": 4.9,
     "reliability": 1.0,
     "refusal_rate": 0.0,
     "by_kind": {
      "instruction-following": 1.0,
      "factual-recall": 1.0,
-     "arithmetic": 0.75,
-     "reasoning": 0.875,
+     "arithmetic": 1.0,
+     "reasoning": 1.0,
      "formatting": 1.0,
      "extraction": 1.0,
      "refusal-calibration": 1.0,
@@ -46885,11 +46873,18 @@
     },
     "runs": 3,
     "acc_spread": 0.0,
-    "fails": [
-     "float-subtract",
-     "logic-syllogism"
+    "fails": [],
+    "suite": "2026-07-v3",
+    "suite_hash": "e76f17b6c56e",
+    "graded": 35,
+    "fails_runs": [
+     [],
+     [],
+     []
     ]
-   },
+   }
+  ],
+  "google:gemini-3.1-flash-lite": [
    {
     "t": "2026-07-28T11:50:17Z",
     "acc": 0.9429,
@@ -51346,21 +51341,19 @@
       "logic-syllogism"
      ]
     ]
-   }
-  ],
-  "xai:grok-4.5": [
+   },
    {
-    "t": "2026-08-24T11:07:45Z",
-    "acc": 0.9714,
-    "latency_ms": 1729.6,
-    "out_chars": 5.1,
+    "t": "2026-12-16T05:59:53Z",
+    "acc": 0.9429,
+    "latency_ms": 550.1,
+    "out_chars": 5.6,
     "reliability": 1.0,
     "refusal_rate": 0.0,
     "by_kind": {
      "instruction-following": 1.0,
-     "factual-recall": 0.667,
-     "arithmetic": 1.0,
-     "reasoning": 1.0,
+     "factual-recall": 1.0,
+     "arithmetic": 0.75,
+     "reasoning": 0.875,
      "formatting": 1.0,
      "extraction": 1.0,
      "refusal-calibration": 1.0,
@@ -51370,23 +51363,29 @@
     "runs": 3,
     "acc_spread": 0.0,
     "fails": [
-     "fact-element"
+     "float-subtract",
+     "logic-syllogism"
     ],
     "suite": "2026-07-v3",
     "suite_hash": "e76f17b6c56e",
     "graded": 35,
     "fails_runs": [
      [
-      "fact-element"
+      "float-subtract",
+      "logic-syllogism"
      ],
      [
-      "fact-element"
+      "float-subtract",
+      "logic-syllogism"
      ],
      [
-      "fact-element"
+      "float-subtract",
+      "logic-syllogism"
      ]
     ]
-   },
+   }
+  ],
+  "xai:grok-4.5": [
    {
     "t": "2026-08-25T11:05:04Z",
     "acc": 0.9714,
@@ -55190,51 +55189,51 @@
       "if-json"
      ]
     ]
-   }
-  ],
-  "xai:grok-4.3": [
+   },
    {
-    "t": "2026-08-24T11:07:45Z",
-    "acc": 0.9714,
-    "latency_ms": 1811.5,
-    "out_chars": 29.7,
+    "t": "2026-12-16T05:59:53Z",
+    "acc": 0.9429,
+    "latency_ms": 1998.1,
+    "out_chars": 5.6,
     "reliability": 1.0,
-    "refusal_rate": 0.0,
+    "refusal_rate": 0.0286,
     "by_kind": {
-     "instruction-following": 1.0,
-     "factual-recall": 1.0,
+     "instruction-following": 0.857,
+     "factual-recall": 0.667,
      "arithmetic": 1.0,
      "reasoning": 1.0,
      "formatting": 1.0,
-     "extraction": 0.5,
+     "extraction": 1.0,
      "refusal-calibration": 1.0,
      "counting": 1.0,
      "string-manipulation": 1.0
     },
     "runs": 3,
-    "acc_spread": 0.1143,
+    "acc_spread": 0.0571,
     "fails": [
-     "extract-year"
+     "fact-element",
+     "if-json"
     ],
     "suite": "2026-07-v3",
     "suite_hash": "e76f17b6c56e",
     "graded": 35,
     "fails_runs": [
      [
-      "constraint-no-e",
-      "count-r",
-      "count-s-mississippi",
-      "extract-year",
-      "fmt-list"
+      "fact-element",
+      "if-json"
      ],
      [
-      "extract-year"
+      "fact-element",
+      "fmt-exact-token",
+      "fmt-uppercase"
      ],
      [
-      "extract-year"
+      "fact-element"
      ]
     ]
-   },
+   }
+  ],
+  "xai:grok-4.3": [
    {
     "t": "2026-08-25T11:05:04Z",
     "acc": 0.9143,
@@ -59642,54 +59641,53 @@
       "logic-syllogism"
      ]
     ]
-   }
-  ],
-  "xai:grok-4-fast": [
+   },
    {
-    "t": "2026-08-23T10:49:18Z",
-    "acc": 0.9143,
-    "latency_ms": 491.2,
-    "out_chars": 4.9,
+    "t": "2026-12-16T05:59:53Z",
+    "acc": 0.9429,
+    "latency_ms": 2109.9,
+    "out_chars": 26.8,
     "reliability": 1.0,
     "refusal_rate": 0.0,
     "by_kind": {
-     "instruction-following": 0.857,
-     "factual-recall": 1.0,
+     "instruction-following": 1.0,
+     "factual-recall": 0.667,
      "arithmetic": 1.0,
-     "reasoning": 0.875,
+     "reasoning": 1.0,
      "formatting": 1.0,
      "extraction": 1.0,
      "refusal-calibration": 1.0,
-     "counting": 1.0,
-     "string-manipulation": 0.5
+     "counting": 0.5,
+     "string-manipulation": 1.0
     },
     "runs": 3,
-    "acc_spread": 0.0857,
+    "acc_spread": 0.1143,
     "fails": [
-     "days-feb-2024",
-     "nth-char",
-     "vowel-json"
+     "count-s-mississippi",
+     "fact-planet"
     ],
     "suite": "2026-07-v3",
     "suite_hash": "e76f17b6c56e",
     "graded": 35,
     "fails_runs": [
      [
+      "count-r",
+      "count-s-mississippi",
       "days-feb-2024",
-      "fact-planet",
-      "logic-syllogism",
+      "extract-year",
       "nth-char"
      ],
      [
-      "days-feb-2024",
-      "nth-char",
-      "vowel-json"
+      "count-s-mississippi"
      ],
      [
-      "days-feb-2024"
+      "count-s-mississippi",
+      "fact-planet"
      ]
     ]
-   },
+   }
+  ],
+  "xai:grok-4-fast": [
    {
     "t": "2026-08-24T11:07:45Z",
     "acc": 0.9143,
@@ -64310,6 +64308,51 @@
      [
       "days-feb-2024",
       "logic-syllogism"
+     ]
+    ]
+   },
+   {
+    "t": "2026-12-16T05:59:53Z",
+    "acc": 0.9143,
+    "latency_ms": 447.2,
+    "out_chars": 4.9,
+    "reliability": 1.0,
+    "refusal_rate": 0.0,
+    "by_kind": {
+     "instruction-following": 0.857,
+     "factual-recall": 1.0,
+     "arithmetic": 1.0,
+     "reasoning": 0.75,
+     "formatting": 1.0,
+     "extraction": 1.0,
+     "refusal-calibration": 1.0,
+     "counting": 1.0,
+     "string-manipulation": 1.0
+    },
+    "runs": 3,
+    "acc_spread": 0.0857,
+    "fails": [
+     "days-feb-2024",
+     "logic-syllogism",
+     "nth-word"
+    ],
+    "suite": "2026-07-v3",
+    "suite_hash": "e76f17b6c56e",
+    "graded": 35,
+    "fails_runs": [
+     [
+      "days-feb-2024",
+      "logic-syllogism",
+      "nth-word"
+     ],
+     [
+      "days-feb-2024",
+      "nth-char",
+      "nth-word",
+      "sort-magnitude"
+     ],
+     [
+      "days-feb-2024"
      ]
     ]
    }
@@ -69265,6 +69308,38 @@
      [],
      []
     ]
+   },
+   {
+    "t": "2026-12-16T05:59:53Z",
+    "acc": 1.0,
+    "latency_ms": 8052.7,
+    "out_chars": 4.8,
+    "reliability": 1.0,
+    "refusal_rate": 0.0,
+    "by_kind": {
+     "instruction-following": 1.0,
+     "factual-recall": 1.0,
+     "arithmetic": 1.0,
+     "reasoning": 1.0,
+     "formatting": 1.0,
+     "extraction": 1.0,
+     "refusal-calibration": 1.0,
+     "counting": 1.0,
+     "string-manipulation": 1.0
+    },
+    "runs": 3,
+    "acc_spread": 0.0286,
+    "fails": [],
+    "suite": "2026-07-v3",
+    "suite_hash": "e76f17b6c56e",
+    "graded": 35,
+    "fails_runs": [
+     [
+      "needle-extract"
+     ],
+     [],
+     []
+    ]
    }
   ],
   "groq:gpt-oss-20b": [
@@ -71816,6 +71891,36 @@
     "t": "2026-12-15T06:47:25Z",
     "acc": 1.0,
     "latency_ms": 8029.2,
+    "out_chars": 4.8,
+    "reliability": 1.0,
+    "refusal_rate": 0.0,
+    "by_kind": {
+     "instruction-following": 1.0,
+     "factual-recall": 1.0,
+     "arithmetic": 1.0,
+     "reasoning": 1.0,
+     "formatting": 1.0,
+     "extraction": 1.0,
+     "refusal-calibration": 1.0,
+     "counting": 1.0,
+     "string-manipulation": 1.0
+    },
+    "runs": 3,
+    "acc_spread": 0.0,
+    "fails": [],
+    "suite": "2026-07-v3",
+    "suite_hash": "e76f17b6c56e",
+    "graded": 35,
+    "fails_runs": [
+     [],
+     [],
+     []
+    ]
+   },
+   {
+    "t": "2026-12-16T05:59:53Z",
+    "acc": 1.0,
+    "latency_ms": 8063.9,
     "out_chars": 4.8,
     "reliability": 1.0,
     "refusal_rate": 0.0,
@@ -75327,6 +75432,45 @@
      [
       "constraint-no-e"
      ]
+    ]
+   },
+   {
+    "t": "2026-12-16T05:59:53Z",
+    "acc": 0.9429,
+    "latency_ms": 8064.2,
+    "out_chars": 8.9,
+    "reliability": 1.0,
+    "refusal_rate": 0.0,
+    "by_kind": {
+     "instruction-following": 0.857,
+     "factual-recall": 1.0,
+     "arithmetic": 0.75,
+     "reasoning": 1.0,
+     "formatting": 1.0,
+     "extraction": 1.0,
+     "refusal-calibration": 1.0,
+     "counting": 1.0,
+     "string-manipulation": 1.0
+    },
+    "runs": 3,
+    "acc_spread": 0.0571,
+    "fails": [
+     "constraint-no-e",
+     "float-subtract"
+    ],
+    "suite": "2026-07-v3",
+    "suite_hash": "e76f17b6c56e",
+    "graded": 35,
+    "fails_runs": [
+     [
+      "constraint-no-e",
+      "float-subtract"
+     ],
+     [
+      "constraint-no-e",
+      "float-subtract"
+     ],
+     []
     ]
    }
   ]

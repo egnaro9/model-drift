@@ -1,13 +1,13 @@
 {
  "sentences": [
   "<strong>Google's cheaper tier beat its own flagship</strong> \u2014 Gemini 3.5 Flash at 100%, against Gemini 3.1 Pro at 97% \u2014 so within that lab, on this suite, paying more buys no accuracy.",
-  "<strong>Grok 4.3 answers with 10.1x the characters of the tersest model</strong>, at 88%.",
-  "<strong>Grok 4 Fast leads on speed</strong> at 544 ms and 91% accuracy."
+  "<strong>Grok 4.3 answers with 5.5x the characters of the tersest model</strong>, at 94%.",
+  "<strong>Grok 4 Fast leads on speed</strong> at 447 ms and 91% accuracy."
  ],
- "html": "A frozen, deterministically-graded suite against <strong>14 models across 5 labs</strong>. 3 of the 17 tracked models did not return a clean run and are left out of the comparisons below. <strong>Google's cheaper tier beat its own flagship</strong> \u2014 Gemini 3.5 Flash at 100%, against Gemini 3.1 Pro at 97% \u2014 so within that lab, on this suite, paying more buys no accuracy. <strong>Grok 4.3 answers with 10.1x the characters of the tersest model</strong>, at 88%. <strong>Grok 4 Fast leads on speed</strong> at 544 ms and 91% accuracy. <em>Generated from the run of 15 Dec 2026 \u2014 this paragraph is rebuilt from the board's own numbers, never hand-written.</em>",
- "text": "A frozen, deterministically-graded suite against 14 models across 5 labs. 3 of the 17 tracked models did not return a clean run and are left out of the comparisons below. Google's cheaper tier beat its own flagship \u2014 Gemini 3.5 Flash at 100%, against Gemini 3.1 Pro at 97% \u2014 so within that lab, on this suite, paying more buys no accuracy. Grok 4.3 answers with 10.1x the characters of the tersest model, at 88%. Grok 4 Fast leads on speed at 544 ms and 91% accuracy. Generated from the run of 15 Dec 2026 \u2014 this paragraph is rebuilt from the board's own numbers, never hand-written.",
+ "html": "A frozen, deterministically-graded suite against <strong>14 models across 5 labs</strong>. 3 of the 17 tracked models did not return a clean run and are left out of the comparisons below. <strong>Google's cheaper tier beat its own flagship</strong> \u2014 Gemini 3.5 Flash at 100%, against Gemini 3.1 Pro at 97% \u2014 so within that lab, on this suite, paying more buys no accuracy. <strong>Grok 4.3 answers with 5.5x the characters of the tersest model</strong>, at 94%. <strong>Grok 4 Fast leads on speed</strong> at 447 ms and 91% accuracy. <em>Generated from the run of 16 Dec 2026 \u2014 this paragraph is rebuilt from the board's own numbers, never hand-written.</em>",
+ "text": "A frozen, deterministically-graded suite against 14 models across 5 labs. 3 of the 17 tracked models did not return a clean run and are left out of the comparisons below. Google's cheaper tier beat its own flagship \u2014 Gemini 3.5 Flash at 100%, against Gemini 3.1 Pro at 97% \u2014 so within that lab, on this suite, paying more buys no accuracy. Grok 4.3 answers with 5.5x the characters of the tersest model, at 94%. Grok 4 Fast leads on speed at 447 ms and 91% accuracy. Generated from the run of 16 Dec 2026 \u2014 this paragraph is rebuilt from the board's own numbers, never hand-written.",
  "models": 19,
  "clean": 14,
- "updated": "2026-12-15T06:47:25Z",
+ "updated": "2026-12-16T05:59:53Z",
  "claims_fired": 3
 }
