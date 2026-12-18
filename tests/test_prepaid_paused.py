@@ -54,13 +54,13 @@ def test_a_prepaid_model_still_reporting_is_scored_normally():
     assert statuses_from_series({"a": [pt(20), pt(21, 0.8)]}, reg)[0].verdict == "regressed"
 
 
-def _run(monkeypatch, tmp_path, models, dark):
+def _run(monkeypatch, tmp_path, models, dark, error="402 insufficient credit"):
     monkeypatch.setattr(R, "load_registry", lambda *_a, **_k: models)
     def probe(m, runs):
         n = len(R.SUITE) if m.id in dark else 0
         return {"metrics": {"faithfulness": 0.0, "graded_total": 0 if n else 35},
                 "_latency_ms": None, "_out_chars": None, "_acc_spread": 0.0,
-                "_errors": n, "_first_error": "402 insufficient credit" if n else None}
+                "_errors": n, "_first_error": error if n else None}
     monkeypatch.setattr(R, "probe_repeated", probe)
     monkeypatch.setattr(R, "per_kind", lambda r: {})
     monkeypatch.setattr(R, "update_metrics_file", lambda *a, **k: None)
@@ -86,3 +86,21 @@ def test_spent_prepaid_credential_does_not_fail_the_job(monkeypatch, tmp_path, c
 def test_dark_auto_reload_credential_still_fails_the_job(monkeypatch, tmp_path):
     ms = [_m("x1", "XAI_API_KEY", "prepaid"), _m("c1", "ANTHROPIC_API_KEY", "auto-reload")]
     assert _run(monkeypatch, tmp_path, ms, {"x1", "c1"}) == 1
+
+
+def test_prepaid_credential_dark_for_another_reason_still_fails_the_job(monkeypatch, tmp_path):
+    # A prepaid key that is revoked, or whose every model id was withdrawn, is an
+    # outage, not a spent balance. Only a billing refusal is paused.
+    ms = [_m("x1", "XAI_API_KEY", "prepaid"), _m("c1", "ANTHROPIC_API_KEY", "auto-reload")]
+    assert _run(monkeypatch, tmp_path, ms, {"x1"}, error="401: invalid api key") == 1
+    assert _run(monkeypatch, tmp_path, ms, {"x1"},
+                error="404: The model `x1` has been deprecated") == 1
+
+
+def test_billing_refusals_are_recognised():
+    # The real one from the 2026-12-17 probe run, and OpenAI's quota wording.
+    assert R.is_billing_refusal('402: {"error": {"message": "Your prepayment credits are depleted."}}')
+    assert R.is_billing_refusal('429: {"error": {"code": "insufficient_quota"}}')
+    assert not R.is_billing_refusal("429: rate limited, retry later")
+    assert not R.is_billing_refusal("404: The model `gpt-5` has been deprecated")
+    assert not R.is_billing_refusal("")

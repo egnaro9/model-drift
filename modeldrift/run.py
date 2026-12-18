@@ -353,6 +353,21 @@ def update_metrics_file(path: str, results: List[dict], stamp: str, cap: int = 1
     )
 
 
+
+_BILLING = re.compile(r"credit|billing|balance|prepa(y|id)|insufficient_quota|payment",
+                      re.IGNORECASE)
+
+
+def is_billing_refusal(error: str) -> bool:
+    """True when a provider refused a call because the account is out of money.
+
+    ProviderError messages start with the HTTP status ("402: {...}"). 402 Payment
+    Required is unambiguous; other statuses count only when the body names the
+    balance, as OpenAI's 429 insufficient_quota and Gemini's credit messages do.
+    """
+    e = (error or "").strip()
+    return e.startswith("402") or bool(_BILLING.search(e))
+
 def main(argv: Optional[List[str]] = None) -> int:
     import argparse
     from datetime import datetime, timezone
@@ -394,15 +409,20 @@ def main(argv: Optional[List[str]] = None) -> int:
     key = os.environ.get("EVAL_HISTORY_WRITE_KEY", "").strip()
     # The DB path needs no write key: the key authenticated the retired HTTP API.
     db_url = os.environ.get("DATABASE_URL", "").strip()
-    models = [m for m in load_registry(args.registry) if m.available]
-    skipped = [m for m in load_registry(args.registry) if not m.available]
+    registry = load_registry(args.registry)
+    models = [m for m in registry if m.available]
+    retired = [m for m in registry if m.retired]
+    skipped = [m for m in registry if not m.available and not m.retired]
 
     print(f"suite {SUITE_VERSION} ({suite_hash()}), {len(SUITE)} tasks")
     print(f"probing {len(models)} model(s) x{args.runs} run(s); "
-          f"{len(skipped)} skipped for lack of an API key\n")
+          f"{len(skipped)} skipped for lack of an API key"
+          + (f"; {len(retired)} retired by the provider ("
+             + ", ".join(m.label for m in retired) + ")" if retired else "") + "\n")
 
     results = []
     dark: List[Model] = []      # every call failed: infra, not a score
+    dark_error: Dict[int, str] = {}   # id(model) -> its first provider error
     for m in models:
         result = probe_repeated(m, args.runs)
         results.append(result)
@@ -425,6 +445,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         # don't record it, or the chart shows a fake crash. Partial runs still count.
         if result["_errors"] >= len(SUITE):
             dark.append(m)
+            dark_error[id(m)] = result.get("_first_error") or ""
         if (key or db_url) and result["_errors"] >= len(SUITE):
             print("      (every call failed — not recorded; fix the key/quota, not the model)")
         elif db_url:
@@ -501,7 +522,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     # runs out. That is a budget the owner chose, not an outage, so it is named here
     # and the board shows those models as paused, but it does not turn the job red
     # every day until someone tops it up. Auto-reload and free credentials still do.
-    spent = [c for c in all_dark if all(m.prepaid for m in by_cred[c])]
+    # Only a billing refusal counts as spent. A prepaid key that goes dark for any
+    # other reason (revoked key, wrong project, every model id withdrawn) is still
+    # an outage and still turns the job red.
+    spent = [c for c in all_dark
+             if all(m.prepaid and is_billing_refusal(dark_error.get(id(m), ""))
+                    for m in by_cred[c])]
     out_cold = [c for c in all_dark if c not in spent]
     if spent:
         print("\n  PAUSED — prepaid credit exhausted (auto-reload is off), nothing recorded:")

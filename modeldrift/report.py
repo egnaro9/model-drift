@@ -40,7 +40,7 @@ class ModelStatus:
     label: str
     latest: Optional[float]      # latest accuracy, or None if no runs
     delta: Optional[float]       # vs previous run
-    verdict: str                 # regressed | improved | unchanged | baseline | no-data | paused
+    verdict: str                 # regressed | improved | unchanged | baseline | no-data | paused | retired
     when: Optional[str]
     graded: Optional[int] = None  # calls actually graded in the latest run; sets the floor
 
@@ -295,7 +295,7 @@ def fill_graded_from_metrics(statuses: List[ModelStatus], metrics: dict) -> None
 
 def results_md(statuses: List[ModelStatus]) -> str:
     icon = {"regressed": "🔴", "improved": "🟢", "unchanged": "⚪", "baseline": "🔵", "no-data": "⚫",
-            "paused": "⏸"}
+            "paused": "⏸", "retired": "⏹"}
     rows = []
     for s in statuses:
         if s.latest is None:
@@ -307,6 +307,11 @@ def results_md(statuses: List[ModelStatus]) -> str:
             since = s.observed_when or s.when or "—"
             rows.append(f"| {s.label} | {s.latest*100:.1f}% | — | — | "
                         f"⏸ paused (prepaid credit, last run {since}) |")
+            continue
+        if s.verdict == "retired":
+            # The provider withdrew the model id. History kept, no longer probed.
+            rows.append(f"| {s.label} | {s.latest*100:.1f}% | — | — | "
+                        f"⏹ retired by provider (last run {s.observed_when or s.when or '—'}) |")
             continue
         d = "—" if s.delta is None else f"{s.delta*100:+.1f} pts"
         floor = min_detectable_change(s.graded)

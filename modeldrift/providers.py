@@ -57,6 +57,11 @@ class Model:
     # reported as paused instead of failing the job or reading as stale.
     #   prepaid | auto-reload | free | none (mock)
     funding: str = ""
+    # The day a probe got the provider's "deprecated / not found" answer for this
+    # model id ("YYYY-MM-DD"), or "" while it is served. A retired model is never probed again: every call would 404, and a
+    # dead id on a live credential is not an outage to page on. Its history stays
+    # on the board as "retired", last trusted number shown, never compared.
+    retired: str = ""
 
     @property
     def prepaid(self) -> bool:
@@ -64,6 +69,8 @@ class Model:
 
     @property
     def available(self) -> bool:
+        if self.retired:
+            return False
         return self.provider == "mock" or bool(os.environ.get(self.key_env, "").strip())
 
 
