@@ -1,13 +1,13 @@
 {
  "sentences": [
-  "<strong>Grok 4.3 answers with 6.7x the characters of the tersest model</strong>, at 94%.",
-  "<strong>Grok 4 Fast leads on speed</strong> at 485 ms and 94% accuracy.",
-  "<strong>1 of the 11 models that reported cleanly answer the whole suite correctly</strong> (GPT-OSS 20B)."
+  "<strong>xAI's cheaper tier beat its own flagship</strong> \u2014 Grok 4.3 at 97%, against Grok 4.5 at 94% \u2014 so within that lab, on this suite, paying more buys no accuracy.",
+  "<strong>Grok 4.3 answers with 4.5x the characters of the tersest model</strong>, at 97%.",
+  "<strong>Grok 4 Fast leads on speed</strong> at 468 ms and 91% accuracy."
  ],
- "html": "A frozen, deterministically-graded suite against <strong>11 models across 4 labs</strong>. 6 of the 17 tracked models did not return a clean run and are left out of the comparisons below. <strong>Grok 4.3 answers with 6.7x the characters of the tersest model</strong>, at 94%. <strong>Grok 4 Fast leads on speed</strong> at 485 ms and 94% accuracy. <strong>1 of the 11 models that reported cleanly answer the whole suite correctly</strong> (GPT-OSS 20B). <em>Generated from the run of 21 Dec 2026 \u2014 this paragraph is rebuilt from the board's own numbers, never hand-written.</em>",
- "text": "A frozen, deterministically-graded suite against 11 models across 4 labs. 6 of the 17 tracked models did not return a clean run and are left out of the comparisons below. Grok 4.3 answers with 6.7x the characters of the tersest model, at 94%. Grok 4 Fast leads on speed at 485 ms and 94% accuracy. 1 of the 11 models that reported cleanly answer the whole suite correctly (GPT-OSS 20B). Generated from the run of 21 Dec 2026 \u2014 this paragraph is rebuilt from the board's own numbers, never hand-written.",
+ "html": "A frozen, deterministically-graded suite against <strong>11 models across 4 labs</strong>. 6 of the 17 tracked models did not return a clean run and are left out of the comparisons below. <strong>xAI's cheaper tier beat its own flagship</strong> \u2014 Grok 4.3 at 97%, against Grok 4.5 at 94% \u2014 so within that lab, on this suite, paying more buys no accuracy. <strong>Grok 4.3 answers with 4.5x the characters of the tersest model</strong>, at 97%. <strong>Grok 4 Fast leads on speed</strong> at 468 ms and 91% accuracy. <em>Generated from the run of 22 Dec 2026 \u2014 this paragraph is rebuilt from the board's own numbers, never hand-written.</em>",
+ "text": "A frozen, deterministically-graded suite against 11 models across 4 labs. 6 of the 17 tracked models did not return a clean run and are left out of the comparisons below. xAI's cheaper tier beat its own flagship \u2014 Grok 4.3 at 97%, against Grok 4.5 at 94% \u2014 so within that lab, on this suite, paying more buys no accuracy. Grok 4.3 answers with 4.5x the characters of the tersest model, at 97%. Grok 4 Fast leads on speed at 468 ms and 91% accuracy. Generated from the run of 22 Dec 2026 \u2014 this paragraph is rebuilt from the board's own numbers, never hand-written.",
  "models": 19,
  "clean": 11,
- "updated": "2026-12-21T19:21:58Z",
+ "updated": "2026-12-22T18:15:19Z",
  "claims_fired": 3
 }
