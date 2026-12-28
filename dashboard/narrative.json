@@ -1,13 +1,13 @@
 {
  "sentences": [
-  "<strong>xAI's cheaper tiers match or beat its own flagship</strong> \u2014 Grok 4 Fast at 94% and Grok 4.3 at 91%, against Grok 4.5 at 91% \u2014 so within that lab, on this suite, paying more buys no accuracy.",
-  "<strong>Grok 4.3 answers with 4.8x the characters of the tersest model</strong>, at 91%.",
-  "<strong>Claude Haiku 4.5 leads on speed</strong> at 360 ms and 85% accuracy."
+  "<strong>xAI's cheaper tier match its own flagship</strong> \u2014 Grok 4 Fast at 94%, against Grok 4.5 at 94% \u2014 so within that lab, on this suite, paying more buys no accuracy.",
+  "<strong>Grok 4.3 answers with 6.3x the characters of the tersest model</strong>, at 91%.",
+  "<strong>Claude Haiku 4.5 leads on speed</strong> at 352 ms and 85% accuracy."
  ],
- "html": "A frozen, deterministically-graded suite against <strong>10 models across 3 labs</strong>. 7 of the 17 tracked models did not return a clean run and are left out of the comparisons below. <strong>xAI's cheaper tiers match or beat its own flagship</strong> \u2014 Grok 4 Fast at 94% and Grok 4.3 at 91%, against Grok 4.5 at 91% \u2014 so within that lab, on this suite, paying more buys no accuracy. <strong>Grok 4.3 answers with 4.8x the characters of the tersest model</strong>, at 91%. <strong>Claude Haiku 4.5 leads on speed</strong> at 360 ms and 85% accuracy. <em>Generated from the run of 27 Dec 2026 \u2014 this paragraph is rebuilt from the board's own numbers, never hand-written.</em>",
- "text": "A frozen, deterministically-graded suite against 10 models across 3 labs. 7 of the 17 tracked models did not return a clean run and are left out of the comparisons below. xAI's cheaper tiers match or beat its own flagship \u2014 Grok 4 Fast at 94% and Grok 4.3 at 91%, against Grok 4.5 at 91% \u2014 so within that lab, on this suite, paying more buys no accuracy. Grok 4.3 answers with 4.8x the characters of the tersest model, at 91%. Claude Haiku 4.5 leads on speed at 360 ms and 85% accuracy. Generated from the run of 27 Dec 2026 \u2014 this paragraph is rebuilt from the board's own numbers, never hand-written.",
+ "html": "A frozen, deterministically-graded suite against <strong>10 models across 4 labs</strong>. 7 of the 17 tracked models did not return a clean run and are left out of the comparisons below. <strong>xAI's cheaper tier match its own flagship</strong> \u2014 Grok 4 Fast at 94%, against Grok 4.5 at 94% \u2014 so within that lab, on this suite, paying more buys no accuracy. <strong>Grok 4.3 answers with 6.3x the characters of the tersest model</strong>, at 91%. <strong>Claude Haiku 4.5 leads on speed</strong> at 352 ms and 85% accuracy. <em>Generated from the run of 28 Dec 2026 \u2014 this paragraph is rebuilt from the board's own numbers, never hand-written.</em>",
+ "text": "A frozen, deterministically-graded suite against 10 models across 4 labs. 7 of the 17 tracked models did not return a clean run and are left out of the comparisons below. xAI's cheaper tier match its own flagship \u2014 Grok 4 Fast at 94%, against Grok 4.5 at 94% \u2014 so within that lab, on this suite, paying more buys no accuracy. Grok 4.3 answers with 6.3x the characters of the tersest model, at 91%. Claude Haiku 4.5 leads on speed at 352 ms and 85% accuracy. Generated from the run of 28 Dec 2026 \u2014 this paragraph is rebuilt from the board's own numbers, never hand-written.",
  "models": 19,
  "clean": 10,
- "updated": "2026-12-27T16:56:31Z",
+ "updated": "2026-12-28T20:27:35Z",
  "claims_fired": 3
 }
