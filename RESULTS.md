@@ -20,9 +20,9 @@ _Auto-generated after each scheduled probe. Live chart: [egnaro9.github.io/model
 | Gemini 3.1 Pro | 97.1% | +0.0 pts | ±2.9 | ⚪ unchanged |
 | Gemini 3.5 Flash | 100.0% | +0.0 pts | ±2.9 | ⚪ unchanged |
 | Gemini 3.1 Flash-Lite | 94.3% | +0.0 pts | ±2.9 | ⚪ unchanged |
-| Grok 4.5 | 94.3% | +2.9 pts | ±2.9 | 🟢 improved |
+| Grok 4.5 | 94.3% | +0.0 pts | ±2.9 | ⚪ unchanged |
 | Grok 4.3 | 91.4% | +0.0 pts | ±2.9 | ⚪ unchanged |
-| Grok 4 Fast | 94.3% | +0.0 pts | ±2.9 | ⚪ unchanged |
+| Grok 4 Fast | 91.4% | -2.9 pts | ±2.9 | 🔴 regressed |
 | GPT-OSS 120B | 100.0% | +0.0 pts | ±2.9 | ⚪ unchanged |
 | GPT-OSS 20B | 100.0% | +0.0 pts | ±2.9 | ⚪ unchanged |
 | Qwen3.8 27B | 94.3% | +0.0 pts | ±2.9 | ⚪ unchanged |
