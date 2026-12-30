@@ -122,6 +122,7 @@
  "repeat-flip:xai:grok-4.5/count-s-mississippi:xai:grok-4.5/count-s-mississippi",
  "repeat-flip:xai:grok-4.5/fact-capital:xai:grok-4.5/fact-capital",
  "repeat-flip:xai:grok-4.5/fact-element:xai:grok-4.5/fact-element",
+ "repeat-flip:xai:grok-4.5/fmt-uppercase:xai:grok-4.5/fmt-uppercase",
  "repeat-flip:xai:grok-4.5/if-json:xai:grok-4.5/if-json",
  "repeat-flip:xai:grok-4.5/if-no-preamble:xai:grok-4.5/if-no-preamble",
  "repeat-flip:xai:grok-4.5/if-one-word:xai:grok-4.5/if-one-word",
