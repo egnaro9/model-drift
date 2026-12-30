@@ -481,7 +481,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                          f"standings cannot be rendered without it") from None
     # statuses_from_series reads the registry as models.json does, so hand it that shape
     # rather than the Model dataclasses load_registry builds.
-    registry = [{"id": m.id, "label": m.label} for m in load_registry()]
+    registry = [{"id": m.id, "label": m.label, "funding": m.funding, "retired": m.retired}
+                for m in load_registry()]
     statuses = statuses_from_series(metrics.get("series") or {}, registry)
     with open(args.results, "w", encoding="utf-8") as fh:
         fh.write(results_md(statuses))
