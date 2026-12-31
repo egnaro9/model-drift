@@ -1,13 +1,13 @@
 {
  "sentences": [
-  "<strong>Grok 4.3 answers with 4.2x the characters of the tersest model</strong>, at 94%.",
-  "<strong>Claude Haiku 4.5 leads on speed</strong> at 393 ms and 85% accuracy.",
-  "<strong>Nothing reached 100%</strong> \u2014 Claude Fable 5, GPT-OSS 120B, and Grok 4.5 lead at 97%."
+  "<strong>Grok 4.3 answers with 6.5x the characters of the tersest model</strong>, at 91%.",
+  "<strong>Claude Haiku 4.5 leads on speed</strong> at 347 ms and 85% accuracy.",
+  "<strong>1 of the 10 models that reported cleanly answer the whole suite correctly</strong> (GPT-OSS 120B)."
  ],
- "html": "A frozen, deterministically-graded suite against <strong>10 models across 4 labs</strong>. 7 of the 17 tracked models did not return a clean run and are left out of the comparisons below. <strong>Grok 4.3 answers with 4.2x the characters of the tersest model</strong>, at 94%. <strong>Claude Haiku 4.5 leads on speed</strong> at 393 ms and 85% accuracy. <strong>Nothing reached 100%</strong> \u2014 Claude Fable 5, GPT-OSS 120B, and Grok 4.5 lead at 97%. <em>Generated from the run of 30 Dec 2026 \u2014 this paragraph is rebuilt from the board's own numbers, never hand-written.</em>",
- "text": "A frozen, deterministically-graded suite against 10 models across 4 labs. 7 of the 17 tracked models did not return a clean run and are left out of the comparisons below. Grok 4.3 answers with 4.2x the characters of the tersest model, at 94%. Claude Haiku 4.5 leads on speed at 393 ms and 85% accuracy. Nothing reached 100% \u2014 Claude Fable 5, GPT-OSS 120B, and Grok 4.5 lead at 97%. Generated from the run of 30 Dec 2026 \u2014 this paragraph is rebuilt from the board's own numbers, never hand-written.",
+ "html": "A frozen, deterministically-graded suite against <strong>10 models across 4 labs</strong>. 7 of the 17 tracked models did not return a clean run and are left out of the comparisons below. <strong>Grok 4.3 answers with 6.5x the characters of the tersest model</strong>, at 91%. <strong>Claude Haiku 4.5 leads on speed</strong> at 347 ms and 85% accuracy. <strong>1 of the 10 models that reported cleanly answer the whole suite correctly</strong> (GPT-OSS 120B). <em>Generated from the run of 31 Dec 2026 \u2014 this paragraph is rebuilt from the board's own numbers, never hand-written.</em>",
+ "text": "A frozen, deterministically-graded suite against 10 models across 4 labs. 7 of the 17 tracked models did not return a clean run and are left out of the comparisons below. Grok 4.3 answers with 6.5x the characters of the tersest model, at 91%. Claude Haiku 4.5 leads on speed at 347 ms and 85% accuracy. 1 of the 10 models that reported cleanly answer the whole suite correctly (GPT-OSS 120B). Generated from the run of 31 Dec 2026 \u2014 this paragraph is rebuilt from the board's own numbers, never hand-written.",
  "models": 19,
  "clean": 10,
- "updated": "2026-12-30T18:04:58Z",
+ "updated": "2026-12-31T18:04:34Z",
  "claims_fired": 3
 }
